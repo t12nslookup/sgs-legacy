@@ -1,0 +1,42 @@
+= render "header"
+%h2 Microbiology review
+%p.notice
+  Reconstructed from imported source records; the original issued review may differ.
+  Result and dilution entries are not reproduced.
+- unless @review
+  %p.notice Microbiology source details or their import checkpoint are unavailable for this job.
+- else
+  %p
+    = link_to "Matrix layout", microbiology_review_job_path(@job, style: "matrix")
+    = " | "
+    = link_to "Plate layout", microbiology_review_job_path(@job, style: "plate")
+  - if @review.receipts.any?
+    %table.quote-symbols
+      %thead
+        %tr
+          %th Receipt number
+          %th Number of items
+          %th Date
+          %th Description
+          %th Received by
+      %tbody
+        - @review.receipts.each do |receipt|
+          %tr
+            %td.num= receipt.id.to_i
+            %td.num= receipt.number_of_items.to_i
+            %td= receipt.date_received.strftime("%d-%b-%Y %H:%M:%S")
+            %td= receipt.description_of_items
+            %td= receipt.received_by.upcase
+  - if @review.sections.empty?
+    %p No active samples were found in the imported source records for this issue.
+  - @review.sections.each do |section|
+    %h2= "Microbiology review for job #{@job.reference} - #{section.matrix.matrix_name}"
+    - if @style == "matrix"
+      = render "microbiology_matrix", section: section
+    - else
+      - if section.tests.empty?
+        %p No manual tests or group placeholders were found for this matrix.
+      - section.tests.each do |test|
+        - samples = @review.plate_samples(test)
+        %h3= "#{test.name} (#{test.technique})"
+        = render "microbiology_plate", samples: samples, attributes: @review.plate_attributes(samples)

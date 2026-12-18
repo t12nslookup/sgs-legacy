@@ -1,0 +1,63 @@
+%p= link_to "All imported invoices", invoices_path
+%p.notice
+  Partial reconstruction for evaluation only; this is not the original issued invoice.
+  Stored values are shown without recalculating minimum charges, premiums or VAT.
+  Combined and monthly invoice layouts are not yet reproduced.
+- if @invoice_source_issue
+  %p.notice= "Source invoice values could not be used because #{@invoice_source_issue}; copied pilot values are shown instead."
+%h1= "Invoice #{@invoice.reference}"
+%table.details
+  %tbody
+    %tr
+      %th Company
+      %td= @invoice.client_company
+    %tr
+      %th Contact
+      %td= @invoice.client_contact
+    %tr
+      %th Invoice date
+      %td= @invoice_details.when_invoiced&.strftime("%d-%b-%Y")
+    %tr
+      %th Invoice type ID
+      %td= @invoice_details.invoice_type
+%h2 Analysis summary
+%table.analyses
+  %thead
+    %tr
+      %th Quantity
+      %th Description
+      %th Each
+      %th Price
+  %tbody
+    - @invoice.invoice_snapshot_items.sort_by { |item| [item.matrix_name.to_s, item.technique.to_s, item.description.to_s] }.each do |item|
+      - values = @item_values.fetch(item.id)
+      %tr
+        %td= values.quantity
+        %td= [item.matrix_name, item.description].compact.join(" · ")
+        %td= archive_amount(values.unit_price, @invoice)
+        %td= archive_amount(values.line_total, @invoice)
+%h2 Recorded financial values
+%table.details
+  %tbody
+    %tr
+      %th Stored invoice value
+      %td= archive_amount(@invoice_details.invoiced_value, @invoice)
+    %tr
+      %th Stored premium
+      %td= archive_amount(@invoice_details.invoiced_premium, @invoice)
+    %tr
+      %th VAT rate
+      %td
+        = @invoice_details.vat_rate ? "#{@invoice_details.vat_rate.to_d.to_s('F')}%" : "Not recorded"
+    %tr
+      %th Minimum charge
+      %td= archive_amount(@invoice_details.minimum_charge, @invoice)
+%h2 Related jobs
+%ul
+  - @invoice.invoice_snapshot_jobs.each do |job|
+    %li
+      - if @imported_job_ids.include?(job.jobissue_id)
+        = link_to "Job #{job.job_id}-#{job.issue_number}", job_path(job.jobissue_id)
+      - else
+        = "Job #{job.job_id}-#{job.issue_number} (not imported)"
+      = link_to "Original files", documents_path(job: job.job_id)

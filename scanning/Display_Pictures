@@ -1,0 +1,128 @@
+#! /usr/bin/perl
+#print "Content-type: text/html\r\n
+print "Content-type: text/html\r\n
+<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\"
+            \"http://www.w3.org/TR/html4/loose.dtd\">
+<HTML><HEAD>
+<meta http-equiv=\"Content-Type\" content=\"text/html;charset=utf-8\">";
+
+do 'perl.pl';
+
+$pic_name = param("pic");
+$jobnum = (param("Job_Number")) ? "&Job_Number=" . param("Job_Number") : "";
+
+ 
+if ($pic_name eq "") { $pic_name = "/blank.pnm"; }
+($dirname,$filename,$dot,$type,$type2) = ($pic_name =~ /^(\S+?\/)([^\/]*?(\.([^.]*))?(\.Z|\.gz)?)$/);
+
+print "<TITLE> Picture: $pic_name </TITLE>";
+print "<H3> Picture of $pic_name </H3>\n";
+print "<center>";
+&ShowScanningServers;
+print "</center>";
+
+&Line;
+&Cookie_Script;
+&MailPopup;
+
+# print "<P>$pic_name = pic_name<P>\n$dirname = dirname<P>\n\
+# $filename = filename<P>\n$dot = dot<P>\n$type = type<P>\n\
+# $type2 = type2<P>\n";
+
+opendir(DIR,"$dirname")	or die "Can't open $dirname: $! \n";
+foreach $file (readdir(DIR)) {
+    ($dot,$ftype) = ($file =~ /^\S+?(\.([^.]*))?(\.Z|\.gz)?$/);
+    if ((!-d "$dirname/$file") &&
+          ( lc($ftype) =~ /^jpe?g$/ || lc($ftype) eq "gif" || lc($ftype) =~ /^p[bgnp]m$/ )) {
+        push(@dir,$file);
+    }
+}
+closedir(DIR);
+@dir = sort Alphabetically @dir;
+
+for ($i=0;$i<@dir;$i++) {
+    if ($dir[$i] eq $filename) {
+        $prev = ($i > 0) ? $dir[$i-1] : "";
+        $next = ($1 < @dir) ? $dir[$i+1] : "";
+        last;
+    }
+}
+# print "<p>next = $next\n<P>prev = $prev<P>\nthis = $filename";
+
+&HeadorFoot;
+
+if ( lc($type) =~ /^jpe?g$/ || lc($type) eq "gif" ) {
+	print "<IMG SRC=\"$pic_name\" ALT=\"$pic_name\" WIDTH=\"100%\"><BR>";
+} elsif ( lc($type) eq "pdf" || lc($type) eq "csv" ) {
+	print "<A HREF=\"$pic_name\" ALT=\"$pic_name\">$pic_name</A><BR>";
+} else {
+	&HTMLForm;
+}
+print "<p>\n";
+
+&HeadorFoot;
+
+print "</body></html>\n";
+
+sub MailPopup {
+print <<EOM
+<script language="Javascript">
+<!--
+function mail_message(){
+    remote = window.open("","remotewin","width=640,height=230");
+    remote.location.href = "MailerPopup?pic=$pic_name";
+    if (remote.opener == null) remote.opener = window;
+    remote.opener.name = "opener";
+}
+//-->
+</script>
+EOM
+;
+}
+
+sub HeadorFoot {
+    print "<table width=\"80%\" align=center border cellspacing=0 cellpadding=5><tr>\n";
+    print "<td Width='16%'><center><A HREF=\"http://$server_name/cgi-bin/Display_Picture_Directories?dir=$dirname$jobnum\">This Directory</A>.</center></td>\n";
+    if ($prev) { 
+        print "<td Width='16%'><center><A HREF=\"$script_file?pic=$dirname$prev$jobnum\">Previous Picture</A>.</center></td>\n"; 
+    } else {
+        print "<td Width='16%'><center>Previous Picture.</center></td>\n"; 
+    }
+    if ($next) { 
+        print "<td Width='16%'><center><A HREF=\"$script_file?pic=$dirname$next$jobnum\">Next Picture</A>.</center></td>\n"; 
+    } else {
+        print "<td Width='16%'><center>Next Picture.</center></td>\n"; 
+    }
+    print "<td Width='16%'><center><script language=\"JavaScript\"><!--\n";
+#    print "document.write (\"<A HREF=\\"http://$server_name/cgi-bin/Display_Picture_Directories\\">Contents</A>.\");\n";
+    print "document.write (\"<A HREF=\\\"#\\\" OnClick=\\\"mail_message();\\\">Email</A>.\");\n";
+    print "//--></script></center></td>\n";
+    if ($jobnum) {
+        print "<td Width='16%'><center><A HREF=\"http://$lims_server/limss/sal.sal_sample_pictures.create_picture?Selected_Picture=$pic_name&Selected_Job=" . param("Job_Number") ."\">Associate Samples</A>.</center></td>\n";
+    } else {
+        print "<td Width='16%'><center><A HREF=\"http://$server_name/cgi-bin/Print_Pictures?pic=$pic_name$jobnum\">Print Picture</A>.</center></td>\n";
+    }
+    print "</tr></table>\n";
+}
+
+sub HTMLForm {
+print <<EOM
+<script language="Javascript">
+    wwidth = window.innerWidth;
+    if (!wwidth) {
+        imgs = document.images;
+        for(i=0;i<document.images.length;i++){
+            if (imgs[i].name == "line"){
+                wwidth=imgs[i].width;
+            }
+        }
+    }
+    wwidth = wwidth -12;
+    document.write("<IMG SRC=\\\"PNM_To_JPG_Converter?pic=$pic_name&width="+wwidth+"\\\" ALT=\\\"$pic_name\\\" >");
+    document.write("<BR>\\n");
+</script>
+</body>
+</html>
+EOM
+;
+}

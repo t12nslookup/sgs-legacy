@@ -1,0 +1,14 @@
+inherit_gem:
+  rubocop-rails-omakase: rubocop.yml
+
+AllCops:
+  NewCops: enable
+  Exclude:
+    - "scanning/**/*"
+    - "vendor/**/*"
+
+Lint:
+  Enabled: true
+
+Security:
+  Enabled: true

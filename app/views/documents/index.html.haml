@@ -1,0 +1,29 @@
+%h1 Legacy documents
+%p Search by the complete job number. Files are read directly from the mounted share; nothing is changed.
+= form_with url: documents_path, method: :get do |form|
+  = form.label :job, "Job number"
+  = form.search_field :job, value: @job, pattern: "[0-9]+", required: true
+  = form.submit "Find documents"
+- if @review_kind
+  %p= link_to "All files for job #{@job}", documents_path(job: @job)
+- if @missing_job_directory
+  %h2= "Job #{@job}"
+  %p.notice No folder was found for this job at the configured document root. The share may not be mounted, or the files may be stored elsewhere.
+- if @files
+  %h2= "Job #{@job}"
+  - if @review_kind
+    %p= @review_kind == "microbiology" ? "Original microbiology review PDFs" : "Original contract review PDFs"
+  - if @files.empty?
+    %p= @review_kind ? "No matching original review PDFs were found in this job folder. They may be stored elsewhere." : "No matching files were found in this directory."
+  - else
+    %p Report groups, sample suffixes and email associations use filenames; check the originals to confirm their contents.
+    - report_groups, categories = grouped_documents(@files, @job)
+    - if report_groups.any?
+      %h3 Reports
+      - report_groups.each do |number, files|
+        %h4= "Report #{number}"
+        = render "files", files: files
+    - categories.each do |category, files|
+      %h3= category
+      = render "files", files: files
+    %p Scans are converted for preview only; downloads remain unchanged. HTML previews are sandboxed without scripts or network access.

@@ -1,0 +1,325 @@
+#! /usr/bin/perl
+print "Content-type: text/html\r\n\r\n";
+
+do 'perl.pl';
+
+#$company = (param("company")) ? param("company") : $default_company;
+#$dirname = (param("dir")) ? param("dir") : "/pics/$company";
+$dirname = (param("dir")) ? param("dir") : $basescandir;
+$dirname =~ s/\.\.//g; # remove ..'s
+$dirname =~ s/\/*$//;  # remove trailing /'s
+$dirname =~ s/\/+/\//g;  # remove double /'s
+# ($subdir) = ($dirname =~ /^$basescandir(.*)$/);
+
+# we're trying to keep people within their category.
+
+# If there is no category set, but there is a directory passed in
+# try to infer the category from the directory of each category.
+# this will keep working as long as "scans" is the first in the list.
+#
+if ((!$category || !$basehttpdir{$category}) && $dirname) {
+    foreach $key (keys %basehttpdir) {
+        if ($dirname =~ /^$basehttpdir{$key}/) {
+            $category = $key;
+        }
+    }
+}
+
+# if there is no category, just set it to the "scans" default.
+if (!$category) {
+    $category = "scans";
+}
+
+# if there isn't a directory, or it doesn't match the base of the
+# current category, use the base of the current category.
+#
+if (!$dirname || $dirname !~ /^$basehttpdir{$category}/) {
+    $dirname = $basehttpdir{$category};
+}
+
+$urldir = $dirname;
+$urldir =~ s/\+/\%2B/;
+$urldir =~ s/\/sal\/cambridge\/scans/\/scans/;
+
+$jobnum = (param("Job_Number")) ? param("Job_Number") : "";
+
+print "<HTML>\n<HEAD>\n";
+if ($dirname) {
+    print "<TITLE> Directory of $dirname</TITLE>\n</HEAD>\n<BODY>\n";
+    print "<CENTER><H3> Directory of $dirname</H3><CENTER>";
+} else {
+    print "<TITLE> Directory of /</TITLE>\n</HEAD>\n<BODY>\n";
+    print "<CENTER><H3> Directory of /</H3><CENTER>";
+}
+
+#
+# Show a list of available scanning servers
+&ShowScanningServers;
+#
+# print "<a href=Scan_Pictures>Scanning Page</a>";
+#print "dirname = $dirname";
+#print "jobnumber = $jobnum";
+if ($dirname =~ /$jobnum$/) {
+    $jobnum="";
+}
+
+print "<form name=DirectoryForm2 action=\"http://$server_name/cgi-bin/Display_Picture_Directories\" method=\"POST\">\n";
+#print "<input type=\"hidden\" name=\"dir\" value=\"$dirname\">\n";
+print "job numbers starting with\n";
+print "<input name=\"Job_Number\">\n";
+print "<input type=\"submit\" value=\"find\">\n";
+print "</form>\n";
+
+# Javascript ...
+
+&SelectAll;
+&RemotePopup;
+&Line;
+&Cookie_Script;
+
+$searchdirname="$dirname/$jobnum";
+print "listing $searchdirname";
+opendir(DIR,"$dirname")  or die "Can't open $dirname: $! \n";
+@files = readdir(DIR);
+
+if ( length($jobnum ) > 0) {
+@files = grep (/^$jobnum/ , @files);
+};
+
+closedir(DIR);
+@files = sort Alphabetically @files;
+$number_of_files=@files;
+
+
+
+print "<form name=DirectoryForm action=\"http://$server_name/cgi-bin/ProcessFiles\" method=\"POST\">\n";
+print "<INPUT TYPE=\"hidden\" NAME=\"dir\" VALUE=\"$urldir\">\n";
+if ($jobnum) {
+    print "<INPUT TYPE=\"hidden\" NAME=\"Job_Number\" VALUE=\"$jobnum\">\n";
+}
+
+print "<CENTER><TABLE BORDER=1 width=\"80%\" COLS=2 BGCOLOUR=\"#7EDDC3\">\n";
+
+&HeadorFoot();
+
+print "<TR><TD COLSPAN=3>\n";
+print "<TABLE Border=1 width=\"100%\">\n";
+
+print "<TR>\n";
+
+print "<TH>";
+print "Selected";
+print "</TH>\n";
+
+print "<TH>";
+print "Download";
+print "</TH>\n";
+
+print "<TH>";
+print "File";
+print "</TH>\n";
+
+print "<TH align=right>";
+print "Size";
+print "</TH>\n";
+
+print "<TH>";
+print "Preview";
+print "</TH>\n";
+
+print "</TR>";
+
+$thisfile=0;
+foreach $file (@files) {
+    $thisfile=$thisfile+1;
+    if ($thisfile < 1000) {
+    if ( ($file =~ /^\.$/) || ($file =~ /^\.thumbnails$/))
+    { 
+       # ignore '.'s Current Directory
+       # ignore thumbnail Directory
+    } 
+    elsif ($file =~ /^\.\.$/) 
+    {
+         #parent directory 
+        if ($dirname ne "") 
+        {
+          ($pre_dir) = ($dirname =~ /^(\S+?)[^\/]+$/);
+          print "<TR>";
+          print "<TD colspan=2>";
+          print "</TD>\n";
+          print "<TD><A HREF=\"http://$server_name$script_file?dir=$pre_dir&Job_Number=$jobnum\"><B>$file/</B></A></TD>\n";
+          print "<TD colspan=2>";
+          print "</TD>\n";
+          print "</TR>\n";
+        }
+    } 
+    elsif (-d "$dirname/$file") 
+    {
+        # This is a directory
+        print "<TR>";
+        print "<TD><A HREF=\"http://$server_name$script_file?dir=$urldir/$file\"><B>$file/</B></A></TD>\n";
+        print "</TR>\n";
+    } 
+    else 
+    { 
+             #its a normal file 
+             # get the name, first .extension then the second . extension
+        ($name,$dot,$type,$type2) = ($file =~ /(^\S+?)(\.([^.]*))?(\.Z|\.gz)?$/);
+
+                       # look for pnm pbm pgm pnm ppm files or jpeg jpg or gif
+        if ((lc($type) =~ /^p[bgnp]m$/) || (lc($type) =~ /^jpe?g$/) || (lc($type) eq "gif")) 
+        {
+            
+                       # Create a link to display the picture
+            print "<TR>";
+            print "<TD align=\"center\">";
+            print "<input type=\"checkbox\" Name=\"FileName\"  value=\"$urldir/$file\"> \n";
+            print "</TD>\n";
+
+            print "<TD align=\"center\">";
+            print "<A HREF=\"http://$server_name/cgi-bin/Download_Pictures?pic=$urldir/$file&Job_Number=$jobnum\">Download</A> ";
+            print "</TD>\n";
+
+            print "<TD>";
+            print "<A HREF=\"http://$server_name/cgi-bin/Display_Pictures?pic=$urldir/$file&Job_Number=$jobnum\">$file</A> ";
+            print "</TD>\n";
+            # print "$dirname/$file";
+            print "<TD align=right>";
+            $size = (stat("$dirname/$file"))[7];
+            print "$size" ;
+            print "</TD>\n";
+             print "<TD align=\"center\">";
+#             if ( -e "$dirname/.thumbnails/$name.jpeg" )
+#             {
+#               print "<IMG SRC=\"$dirname/.thumbnails/$name.jpeg\">";
+#             }
+#             else
+#             {
+#               mkdir("$dirname/.thumbnails",0775);
+#
+#    eval { system("/usr/sfw/bin/convert $dirname/$file > $dirname/.thumbnails/$name.jpeg"); 
+#         };
+
+    print "<a href=\"http://$server_name/cgi-bin/Display_Pictures?pic=$urldir/$file&Job_Number=$jobnum\">";
+    print  "<IMG SRC=\"PNM_To_JPG_Converter?pic=$urldir/$file&width=75\" ALT=\"$file\">";
+    print "</a>";
+#            }
+            print "</TD>\n";
+            print "</TR>\n";
+        } 
+                       # Look for PDF or CSV files
+        elsif ((lc($type) eq "pdf") || (lc($type) eq "csv") || (lc($type) eq "eml") || (lc($type) eq "txt") || (lc($type) =~ /^docx?$/) || (lc($type) =~ /^xlsx?$/) || (lc($type) =~ /^o[td][stp]$/) )
+        {
+            print "<TR>";
+            print "<TD colspan=2>";
+            print "</TD>\n";
+            print "<TD>";
+#            print "<A HREF=\"http://$server_name$basehttpdir$subdir/$file\">$file</A>";
+            print "<A HREF=\"http://$server_name$urldir/$file\">$file</A>";
+            print "</TD>\n";
+            print "<TD colspan=2>";
+            print "</TD>\n";
+            print "</TR>\n";
+        }
+    }
+  }
+}
+&SelectAllButtons;
+
+print '</TABLE>';
+print "</TD>\n</TR>\n";
+
+&HeadorFoot();
+
+print "</TABLE><CENTER>\n";
+
+print "<select Name=\"Action\">\n";
+print "<option value=\"Print\">Print</option>\n";
+print "<option value=\"Delete\">Delete</option>\n";
+print "<option value=\"PDF\">PDF</option>\n";
+print "</select>\n";
+
+print "<select Name=\"Printer\">\n";
+foreach my $printer (@PrinterList) {
+    print "<option>$printer</option>\n";
+}
+print "</select>\n";
+
+
+print "<input type=\"submit\" value=\"Do It!\">\n";
+print "</form>\n";
+
+print "</BODY>\n</HTML>\n";
+
+sub HeadorFoot {
+print "<TR><TD><CENTER>";
+print "Back to <A HREF=\"$referer\">Previous Page</A>.</CENTER></TD>\n";
+print "<TD width=\"33%\"><CENTER>Display <A HREF=\"Display_Ten_Thumbnails?dir=$urldir&Job_Number=$jobnum\">";
+print "ThumbNails</A>.</CENTER></TD>\n";
+print "<TD width=\"33%\"><CENTER><A HREF=\"#\" OnClick=\"RemoteSearch();\">Quick Search</A><CENTER></TD>\n";
+print "</TR>";
+}
+
+sub RemotePopup {
+print <<EOM
+<script type="text/javascript">
+function RemoteSearch(){
+    remote = window.open("","remotewin","width=350,height=200");
+    remote.location.href = "/cgi-bin/search.cgi?company="+Company;
+    if (remote.opener == null) remote.opener = window; 
+    remote.opener.name = "opener";
+}
+</script>
+EOM
+;
+}
+
+sub SelectAll {
+print <<EOM
+<script type="text/javascript">
+function selectAll(upditem)
+{
+    len=upditem.length;
+    if (!len)
+    {
+        upditem.checked = true;
+    } else {
+        for (i=0;i<len;i++)
+        {
+            upditem[i].checked = true;
+        }
+    }
+    return 0;
+}
+
+function unSelectAll(upditem)
+{
+    len=upditem.length;
+    if (!len)
+    {
+        upditem.checked = false;
+    } else {
+        for (i=0;i<len;i++)
+        {
+            upditem[i].checked = false;
+        }
+    }
+    return 0;
+}
+</script>
+EOM
+;
+}
+
+sub SelectAllButtons {
+print <<EOM
+<script type="text/javascript">
+document.write("<TR><TD ALIGN=\\"CENTER\\">\\n");
+document.write("<INPUT TYPE=\\"button\\" VALUE=\\"Select All\\" onClick=\\"selectAll(document.DirectoryForm.FileName)\\">\\n");
+document.write("<BR>\\n");
+document.write("<INPUT TYPE=\\"button\\" VALUE=\\"Unselect All\\" onClick=\\"unSelectAll(document.DirectoryForm.FileName)\\">\\n");
+document.write("</TD>\\n<TD COLSPAN=4></TD>\\n</TR>\\n");
+</script>
+EOM
+;
+}

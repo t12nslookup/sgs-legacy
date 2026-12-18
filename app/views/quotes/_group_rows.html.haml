@@ -1,0 +1,43 @@
+- children = @children_by_parent.fetch(group.id, [])
+- parent = @groups_by_id[group.parent_group_id]
+- top_level = group.parent_group_id.nil? && group.matrix_id && group.quoteitem_count.to_i > 1
+- grouped_price = top_level && group.quote_as_group == 1
+- priced_items = top_level && group.quote_as_group == 0
+- sub_price = parent && parent.parent_group_id.nil? && parent.matrix_id && parent.quoteitem_count.to_i > 1 && parent.quote_as_group == 0 && group.quoteitem_count.to_i > 1
+- samples = group.expected_no_of_samples || 0
+- group_price = (@pricing.unit_price(group) if grouped_price) || (@pricing.base_price(group) if sub_price)
+- items = group.quote_items.sort_by { |item| [ item.position || 0, item.id ] }
+- collapse = !nested && items.any? && !(group.quote_as_group == 0 || group.expand_inline == 1)
+%tr.quote-group{class: ("quote-subgroup" if depth > 0)}
+  %td.num= samples if @pricing && (grouped_price || sub_price)
+  %th{colspan: 5}= group.group_name
+  %td.num= archive_amount(group_price, @quote) if @pricing && group_price
+  %td.num= archive_amount(group_price * samples, @quote) if @pricing && group_price && samples > 0
+- if group.group_comment.present?
+  %tr.quote-comment
+    %td
+    %td{colspan: 7}= group.group_comment
+- if @pricing && grouped_price && @pricing.price_breaks(group).any?
+  %tr.quote-breaks
+    %td
+    %td{colspan: 7}= render "price_breaks", group: group, amount: @pricing.base_price(group)
+- if @pricing && sub_price && @pricing.price_breaks(parent).any?
+  %tr.quote-breaks
+    %td
+    %td{colspan: 7}= render "price_breaks", group: parent, amount: @pricing.base_price(group)
+- if collapse
+  %tr.quote-items-row
+    %td
+    %td{colspan: 7}
+      %details
+        %summary= "#{items.size} #{'analysis'.pluralize(items.size)}#{children.any? ? ' and subgroups' : ''}"
+        %table.quote-table.quote-nested
+          = render "colgroup"
+          %tbody
+            = render "item_rows", group: group, items: items, priced_items: priced_items
+            - children.each do |child|
+              = render "group_rows", group: child, depth: depth + 1, nested: true
+- else
+  = render "item_rows", group: group, items: items, priced_items: priced_items
+  - children.each do |child|
+    = render "group_rows", group: child, depth: depth + 1, nested: nested

@@ -1,0 +1,40 @@
+- show_class = @review.samples.any? { |sample| sample.our_class.present? }
+- show_depth = @review.samples.any? { |sample| sample.customer_depth.present? }
+- show_location = @review.samples.any? { |sample| sample.customer_location.present? || sample.sampletype_type_id.present? }
+%table.schedule.job-schedule
+  %thead
+    %tr
+      %th SAL Number
+      %th Sample Type
+      - if show_class
+        %th Sample Class
+      %th Sample Condition
+      - if show_depth
+        %th Customer Top Depth
+      %th Customer Reference
+      - if show_location
+        %th Customer Location
+      - section.attributes.each do |field|
+        %th= field.name
+      - section.tests.each do |test|
+        %th
+          = test.name
+          %br
+          = "(#{test.technique})"
+  %tbody
+    - section.samples.each do |sample|
+      %tr
+        %td.num= format("%03d", sample.sample_number.to_i)
+        %td= @review.sample_type(sample).presence || "-"
+        - if show_class
+          %td= sample.classification&.description.presence || "-"
+        %td= sample.condition_of_sample.presence || "-"
+        - if show_depth
+          %td= sample.customer_depth.presence || "-"
+        %td= render "microbiology_reference", sample: sample, resolve_leachate: true
+        - if show_location
+          %td= (@review.combined_references(sample).empty? && [sample.sample_type&.code, sample.customer_location].compact.join(" ").presence) || "-"
+        - section.attributes.each do |field|
+          %td= render "microbiology_attribute", sample: sample, field: field
+        - section.tests.each do |test|
+          %td.mid= @review.matrix_attached?(sample, test) ? "x" : "-"

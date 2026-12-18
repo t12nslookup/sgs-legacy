@@ -1,0 +1,118 @@
+#! /usr/bin/perl
+do 'perl.pl';
+
+$dirname = (param("dir")) ? param("dir") : "/octopasus2008/scans";
+$dirname =~ s/\.\.//g; # remove ..'s
+$dirname =~ s/\/*$//;  # remove trailing /'s
+$dirname =~ s/\/+/\//g;  # remove double /'s
+
+($dirnum) = ($dirname =~ /([^\/]+)\/?$/);
+#
+#while (($key, $value) = each %ENV) {
+#	print "$key = $value<P>"; }
+#
+# use CGI::Request;
+#$request= new CGI::Request;
+$Action=param('Action');
+$Printer=param('Printer');
+
+@List_Of_Files = param('FileName');
+
+if ($Action ne 'PDF') {
+    print "Content-type: text/html\r\n\r\n";
+    print '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"' . "\n";
+    print '            "http://www.w3.org/TR/html4/loose.dtd">' . "\n";
+    print "<HTML><HEAD>\n";
+    print "<meta http-equiv=\"Content-Type\" content=\"text/html;charset=utf-8\">\n";
+    print "<TITLE>Processing Directory $dirname</TITLE>\n";
+    print "</HEAD><BODY>\n";
+    print "<center>\n<table border=0 width=\"80%\">\n";
+    print "<caption>Processing Directory $dirname</caption>\n";
+    print "<tr><TD>\n<UL>\n";
+} else {
+    print "Content-type: application/pdf\n";
+    print "Content-Disposition: attachment;filename=\"$dirnum.pdf\"\r\n\r\n";
+}
+
+
+if ($Action eq 'Delete' ) 
+{
+    foreach $Thisfile (@List_Of_Files)
+    {
+	print "<LI>$Action Deleting $Thisfile\n";
+    }
+}
+elsif ($Action eq 'Print' )
+{
+    foreach $Thisfile (@List_Of_Files)
+    {
+	print "<LI>Printing $Thisfile on $Printer\n";
+
+	$time=time();
+	$tempps="/tmp/temp$time-$dirnum.ps";
+
+	$pscmd="/usr/bin/convert -page a4 $Thisfile $tempps";
+
+#    print "\nConvert Command= $pscmd";
+
+	eval { system($pscmd); };
+
+	$printcmd="lp -d $Printer $tempps";
+	open (PIPEIN,"$printcmd 2>&1 |");
+
+	while (<PIPEIN>) 
+	{
+	    print;
+	}
+	close (PIPEIN);
+
+	if ($EVAL_ERROR) 
+	{ # otherwise known as $@
+	    print "<H3>Print failed for : $ThisFile</H3><P>\n";
+	} 
+	else 
+	{
+	    print "<H3>Successfully sent to $Printer</H3><P>\n";
+	}
+    }
+}
+elsif ($Action eq 'PDF' )
+{
+#    print "<LI>Caught you looking\n";
+    $pscmd="/usr/bin/convert";
+
+    $time=time();
+    $temppdf="/tmp/temp$time-$dirnum.pdf";
+
+    foreach $Thisfile (@List_Of_Files)
+    {
+#	print "<LI>Adding $Thisfile to PDF\n";
+	$pscmd.=" -page a4 $Thisfile";
+    }
+
+    $pscmd.=" $temppdf";
+#    print "\nConvert Command= $pscmd";
+
+    eval { system($pscmd); };
+
+    open (PIPEIN,"$temppdf");
+
+    while (<PIPEIN>) 
+    {
+	print;
+    }
+    close (PIPEIN);
+}
+
+if ($Action ne 'PDF') {
+    print "</UL>\n";
+    print "</td></tr></table>\n</center>\n";
+
+#print "<a href=\"http://validator.w3.org/check?uri=referer\">\n";
+#print "<img src=\"http://www.w3.org/Icons/valid-html401\"\n";
+#print "     alt=\"Valid HTML 4.01 Transitional\" height=\"31\" width=\"88\">\n";
+#print "</a>\n";
+    print "</BODY></HTML>\n";
+}
+
+

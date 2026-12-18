@@ -1,0 +1,39 @@
+#! /usr/bin/perl
+print "Content-type: text/html\r\n\r\n";
+print "<TITLE> Printing picture: $pic_name </TITLE>";
+print "<H3> Printing picture $pic_name </H3><P><P>";
+
+do 'perl.pl';
+
+$pic_name = param("pic");
+if ($pic_name eq "") { $pic_name = "/blank.pnm"; }
+
+#while (($key, $value) = each %ENV) {
+#	print "$key = $value<P>";
+#}
+
+$time=time();
+$tempps="/tmp/temp$time.ps";
+
+$pscmd="/usr/sfw/bin/convert -page a4 $doc_root$pic_name $tempps";
+$printcmd="$lprcmd $tempps";
+
+eval { system($pscmd); };
+open (PIPEIN,"$printcmd 2>&1 |");
+    while (<PIPEIN>) {
+	print;
+    }
+#eval { system($printcmd); };
+close (PIPEIN);
+
+if ($EVAL_ERROR) { # otherwise known as $@
+	print "<H3>Print failed for : $pic_name</H3><P>";
+} else {
+	print "<H3>Successfully sent to printer.</H3><P>";
+}
+
+print "<P>";
+print "<table width=80% align=center border cellspacing=0 cellpadding=5><tr>";
+print "<td><A HREF=\"$ENV{HTTP_REFERER}\">Previous Page</A>.</td>";
+print "<td><A HREF=\"http://$server_name/cgi-bin/Display_Picture_Directories\">Contents</A>.</td>";
+print "</tr></table>";

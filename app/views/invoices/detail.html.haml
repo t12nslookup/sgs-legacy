@@ -1,0 +1,245 @@
+- detail = @detail
+- invoice = detail.invoice
+%p.job-nav
+  = link_to "All imported invoices", invoices_path
+  - if @pdf_present
+    |
+    = link_to "Scanned invoice PDF", pdf_invoice_path(invoice.invoice_id.to_i.to_s), target: "_blank", rel: "noopener"
+  - if detail.parent
+    |
+    = link_to "#{detail.parent_label} (#{detail.send(:type_names)[detail.parent.invtype_invoice_type_id.to_i]})", invoice_path(detail.parent.invoice_id.to_i)
+  - detail.references.uniq(&:jobissue_id).select { |ref| @imported_job_ids.include?(ref.jobissue_id) }.each do |ref|
+    |
+    = link_to "Job #{ref.job_label}", job_path(ref.jobissue_id)
+    |
+    = link_to "Job files", documents_path(job: ref.job_label.to_i)
+- unless @pdf_present
+  %p.job-credit= "No scanned PDF found for invoice #{invoice.invoice_id.to_i} (expected #{detail.pdf_path})."
+%p.notice
+  Reconstruction from copied database records; not the original issued document.
+  Premium, minimum charge and VAT use the stored invoice settings.
+%h1.invoice-title= "#{detail.type_name.upcase} : #{detail.number}"
+- unless detail.payment_required?
+  %p.invoice-flag= "Payment is not required on this #{detail.type_name.downcase}."
+- if detail.cancelled?
+  %p.job-credit This invoice has been cancelled.
+%dl.quote-meta
+  %div
+    %dt Invoice date / tax point
+    %dd= detail.date.strftime("%d-%b-%Y")
+  %div
+    %dt Status
+    %dd= detail.state_name || "-"
+  - if detail.working_days
+    %div
+      %dt Working days
+      %dd= detail.working_days
+  - if (delivery = detail.delivery)
+    %div
+      %dt Delivery
+      %dd
+        - if delivery["when_delivered"]
+          = "Delivered #{delivery['when_delivered'].strftime('%d-%b-%Y')}"
+        - else
+          = "Requested #{delivery['when_requested'].strftime('%d-%b-%Y')}, not marked delivered"
+        = "to #{delivery['email_address']}" if delivery["email_address"].present?
+  - [ [ "Issued by", detail.issuer ], [ "Send to", detail.send_to ], [ "Invoice to", detail.invoice_to ] ].each do |role, contact|
+    - next unless contact
+    %div
+      %dt= role
+      %dd
+        %strong= contact.name
+        = "at #{contact.company}, #{contact.address}." if contact.company
+        = "Tel: #{contact.tel}" if contact.tel
+        = "Email: #{contact.email}" if contact.email
+  - if (vat_text = detail.vat_text)
+    %div
+      %dt Customer VAT note
+      %dd= vat_text
+- if detail.credit_notes.any?
+  %table.quote-symbols
+    %caption= "Credit notes against #{detail.type_name.downcase} #{detail.number}"
+    %thead
+      %tr
+        %th Credit note
+        %th Value
+    %tbody
+      - detail.credit_notes.each do |credit|
+        %tr
+          %td= link_to credit.label, invoice_path(credit.invoice.invoice_id.to_i)
+          %td.num= invoice_amount(credit.value, detail)
+- unless detail.monthly?
+  %table.quote-symbols.invoice-refs
+    %thead
+      %tr
+        %th Purchase order
+        %th Your reference
+        %th Project site
+        %th Our reference
+        %th Quotation
+    %tbody
+      - detail.references.each do |ref|
+        %tr
+          %td= ref.purchase_order || "-"
+          %td= ref.customer_reference || "-"
+          %td= ref.project_site || "-"
+          %td
+            - if @imported_job_ids.include?(ref.jobissue_id)
+              = link_to "J#{ref.job_label}", job_path(ref.jobissue_id)
+            - else
+              = "J#{ref.job_label}"
+            = ref.lab
+          %td
+            - if QuoteSnapshot.exists?(ref.quote_id)
+              = link_to "Q#{ref.quote_label}", quote_path(ref.quote_id)
+            - else
+              = "Q#{ref.quote_label}"
+  - if detail.has_items?
+    - totals = detail.totals
+    %table.quote-table.invoice-items
+      %thead
+        %tr
+          %th.num Qty
+          %th Description
+          %th.num Each
+          %th.num Price
+      %tbody
+        - (detail.items.reject(&:fixed) + detail.items.select(&:fixed)).group_by { |item| [ item.fixed, item.matrix ] }.each do |(fixed, matrix), group|
+          %tr.quote-group
+            %th{ colspan: 4 }= fixed ? "#{matrix} (fixed costs)" : matrix
+          - group.each do |item|
+            %tr
+              %td.num= item.quantity.to_i
+              %td= item.description
+              %td.num= invoice_amount(item.price, detail)
+              %td.num= invoice_amount(item.total, detail)
+        %tr.invoice-total
+          %td.num{ colspan: 3 } Analysis total
+          %td.num= invoice_amount(totals.analysis, detail)
+        - if totals.premium.to_d.nonzero?
+          %tr.invoice-total
+            %td.num{ colspan: 3 }= "Premium for reporting in #{detail.working_days || '-'} working days @ #{totals.premium_percent.to_s('F').sub(/\.0\z/, '')}%"
+            %td.num= invoice_amount(totals.premium, detail)
+        - if totals.fixed.nonzero?
+          %tr.invoice-total
+            %td.num{ colspan: 3 } Fixed costs total
+            %td.num= invoice_amount(totals.fixed, detail)
+        - if totals.minimum
+          %tr.invoice-total
+            %td.num{ colspan: 3 } Sub total
+            %td.num= invoice_amount(totals.subtotal, detail)
+          %tr.invoice-total
+            %td.num{ colspan: 3 } Minimum charge
+            %td.num= invoice_amount(totals.minimum, detail)
+        %tr.invoice-total
+          %th.num{ colspan: 3 } Net
+          %th.num= invoice_amount(totals.net, detail)
+        - if totals.vat_rate.to_d.positive?
+          %tr.invoice-total
+            %th.num{ colspan: 3 }= "VAT @ #{totals.vat_rate.to_d.to_s('F').sub(/\.0\z/, '')}%"
+            %th.num= invoice_amount(totals.vat, detail)
+        %tr.invoice-total
+          %th.num{ colspan: 3 }= detail.amount_label
+          %th.num= invoice_amount(totals.payable, detail)
+  - else
+    %p.notice
+      The analysis lines for this invoice were not imported. Stored value:
+      = "#{invoice_amount(invoice.invoiced_value, detail)}, premium #{invoice_amount(invoice.invoiced_premium, detail)}."
+- else
+  - totals = detail.monthly_totals
+  - if detail.monthly_not_imported.positive?
+    %p.notice= "#{detail.monthly_not_imported} of #{detail.child_invoices.size} invoices on this monthly invoice belong to jobs that are not imported; the figures below cover the imported ones only. Net and VAT use the stored monthly totals."
+  - if detail.monthly_items.any?
+    %h2.invoice-heading Analysis summary
+    %table.quote-table.invoice-items
+      %thead
+        %tr
+          %th.num Qty
+          %th Description
+          %th.num Each
+          %th.num Price
+          %th.num Premium
+          %th.num Total
+      %tbody
+        - detail.monthly_items.group_by(&:matrix).each do |matrix, group|
+          %tr.quote-group
+            %th{ colspan: 6 }= matrix
+          - group.each do |item|
+            %tr
+              %td.num= item.quantity.to_i
+              %td= item.description
+              %td.num= invoice_amount(item.price, detail)
+              %td.num= invoice_amount(item.quantity * item.price, detail)
+              %td.num= "#{item.premium_percent.to_d.to_s('F')} %"
+              %td.num= invoice_amount(item.total * (1 + item.premium_percent.to_d / 100), detail)
+        %tr.invoice-total
+          %td.num{ colspan: 5 } Net (excluding possible minimum invoice charges)
+          %td.num= invoice_amount(detail.monthly_item_total, detail)
+  %h2.invoice-heading Job summary
+  %table.quote-table.invoice-items
+    %thead
+      %tr
+        %th Project
+        %th Customer reference
+        %th Purchase order
+        %th Job
+        %th.num Value
+        %th.num Premium
+        %th Invoice
+    %tbody
+      - detail.monthly_jobs.each do |job|
+        - ref = job.reference
+        %tr
+          %td= ref&.project_site || "-"
+          %td= ref&.customer_reference || "-"
+          %td= ref&.purchase_order || "-"
+          %td
+            - if ref && @imported_job_ids.include?(ref.jobissue_id)
+              = link_to "J#{ref.job_label}", job_path(ref.jobissue_id)
+            - else
+              = ref ? "J#{ref.job_label}" : "-"
+          %td.num
+            = invoice_amount(job.value, detail)
+            = "(minimum charge)" if job.minimum_applied
+          %td.num= invoice_amount(job.premium, detail)
+          %td= link_to InvoiceDetail.number_for(job.invoice), invoice_path(job.invoice.invoice_id.to_i)
+      %tr.invoice-total
+        %th.num{ colspan: 4 } Net
+        %th.num{ colspan: 2 }= invoice_amount(totals[:net], detail)
+        %td
+      - if totals[:vat_rate].to_d.positive?
+        %tr.invoice-total
+          %th.num{ colspan: 4 }= "VAT @ #{totals[:vat_rate].to_d.to_s('F').sub(/\.0\z/, '')}%"
+          %th.num{ colspan: 2 }= invoice_amount(totals[:vat], detail)
+          %td
+      %tr.invoice-total
+        %th.num{ colspan: 4 }= detail.amount_label
+        %th.num{ colspan: 2 }= invoice_amount(totals[:payable], detail)
+        %td
+- samples = detail.sample_summary
+- if samples.any?
+  %details.invoice-samples
+    %summary= "Sample summary (#{samples.size} #{'sample'.pluralize(samples.size)})"
+    .invoice-sample-grid
+      - samples.each do |sample|
+        %table.quote-table.invoice-sample
+          %thead
+            %tr
+              %th{ colspan: 3 }
+                = sample.label
+                - if sample.purchase_order
+                  %span.invoice-sample-meta= "PO #{sample.purchase_order}"
+                - if sample.customer_ref
+                  %span.invoice-sample-meta= sample.customer_ref
+            - if sample.attributes.any?
+              %tr
+                %td.invoice-sample-meta{ colspan: 3 }= sample.attributes.map { |name, value| "#{name}: #{value}" }.join(" · ")
+          %tbody
+            - sample.lines.each do |line|
+              %tr
+                %td= line.description
+                %td.num= invoice_amount(line.value, detail)
+                %td.num= line.premium.zero? ? "-" : invoice_amount(line.premium, detail)
+            %tr.invoice-total
+              %th Total
+              %th.num{ colspan: 2 }= invoice_amount(sample.total, detail)

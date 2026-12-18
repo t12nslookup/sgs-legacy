@@ -1,0 +1,12 @@
+%details.price-breaks
+  %summary Volume pricing
+  %ul{title: "Stored discounts; the highest eligible rate applies for the expected sample count."}
+    %li
+      Base price:
+      = archive_amount(amount, @quote) if amount
+    - @pricing.price_breaks(group).sort_by { |price_break| price_break.break_level || 0 }.each do |price_break|
+      - discounted = @pricing.price_at_rate(amount, price_break.rate)
+      %li
+        = "From #{price_break.break_level&.to_d&.to_s('F') || 'an unspecified number of'} samples:"
+        = price_break.rate ? "#{price_break.rate.to_d.to_s('F')}% discount" : "discount not recorded"
+        = archive_amount(discounted, @quote) if discounted

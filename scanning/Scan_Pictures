@@ -1,0 +1,306 @@
+#! /usr/bin/perl
+print "Content-type: text/html\r\n\r\n";
+
+do 'perl.pl';
+&Cookie_Script;
+
+$job_number = &safenum(param("job_number"));
+$company="SAL";
+
+print "<TITLE> Scan Page for $company </TITLE>\n";
+print "<CENTER><H3> Scan Page for $company </H3></CENTER>\n";
+
+&Line;
+
+&HTMLForm;
+
+# constants to distinguish picture type.
+$transcan = "Text/Handwritten Data";
+$imagescan = "Colour/Graphical Pages";
+
+$colour = param("colour");
+$pic_type = (param("pic_type") ? param("pic_type") : "report");
+$pic_mode = (param("pic_mode") ? param("pic_mode") : "BW");
+
+if ($job_number) { $fvalue = "Value=\"$job_number\""; }
+$tvalue{$pic_mode} = " selected";
+$tvalue{$pic_type} = " selected";
+$tvalue{$colour} = " selected";
+$compress = param("compress");
+#$compress = "| gzip";
+$compress = "| cat";
+
+$tail = param("tail");
+#$tail=".pnm.Z";
+$tail=".pnm";
+
+# it can never be both, so a concatenation of strings makes $submit 
+# eq to the pressed button.
+$submit = param("transcan") . param("imagescan"); 
+
+&HtmlPage();
+&HTMLForm();
+
+if ($submit eq "") {
+    &HTMLEnd;
+    exit;
+}
+
+if ($job_number eq "") {
+    print "<P>&nbsp;<P><CENTER><H2>Don't forget to enter a Job Number.</H2></CENTER><P>";
+    &HTMLEnd;
+    exit;
+}
+
+if (!(-d "$basescandir/$job_number")) {
+    print "<P><H2><CENTER>Creating Directory: $basescandir/$job_number</CENTER></H3><P>";
+    mkdir("$basescandir/$job_number",510) or print $@;
+    chmod(0777,"$basescandir/$job_number");
+}
+
+
+if ($pic_mode ne "BW") { $colour = "GRAY"; }
+
+  &ScanPage;
+
+  if ($? != ( 0 * 256) && $? != (5 * 256)) {
+    if ($? == (1 * 256)) {
+      if ($i != 1) {
+        &HTMLAlert("Device Failure, check to see that scanner is connected.");
+      }
+    } elsif ($? == (6 * 256)) {
+      &HTMLAlert("Device Failure, Paper Jam.");
+    } elsif ($? == (7 * 256)) {
+      # this is ok ... no more docs is expected.
+      if ($i == 1){
+        &HTMLAlert("Device Failure, No Documents.");
+      }
+    }
+
+#    unlink "$doc_root$pic_name$tail";
+ 
+#  push(@files,$pic_name);
+}
+
+$cookie = time . "," . $$;
+print "<P><CENTER><TABLE WIDTH=100% BORDER=1 COLS=5 BGCOLOR=\"#7EDDC3\">\n";
+$dirname = "/pics/$job_number";
+
+if (@files > 1) {
+  for($n=0;$n<@files; $n+=5){
+    print "<TR>"; # Next 5 
+    for($i=0;$i<=4; $i++){
+        $pic_name = "$files[$i+$n]";
+        print "<TD><CENTER>";
+        if ( $files[$i+$n] eq "") {
+            print "End of Files:"; 
+        } else {
+            &HTMLForm2;
+        }
+        print "</CENTER></TD>\n";
+    }
+    print "</TR>";
+  }
+} elsif (@files == 1) {
+    $pic_name = "$files[0]";
+    &HTMLForm3;
+}
+
+print "</TABLE><CENTER><P>";
+&HTMLEnd;
+
+sub HTMLEnd {
+    print "<p>\n";
+    print "<CENTER><table width=50% border cellspacing=0 cellpadding=5><tr>\n";
+    print "<td><CENTER><A HREF=\"http://$displaying_server/cgi-bin/Display_Picture_Directories\">Contents</A>.</CENTER></td>\n";
+    print "</tr></table></CENTER>\n";
+    print "</body></html>";
+}
+
+sub safenum {
+    my($arg) = @_;
+    $arg =~ s/[^0-9\.\-\+]//g;
+    return $arg;
+}
+
+sub HtmlPage {
+
+print <<EOM
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="GENERATOR" content="Mozilla/4.5 [en] (X11; I; Linux 2.0.32 i486) [Netscape]">
+</head>
+<body>
+<center><table BORDER=0 CELLSPACING=0 CELLPADDING=0 WIDTH="100%" BGCOLOR="#99CCCC" >
+<caption>
+<center><form ACTION="$script_file" METHOD=POST></center>
+</caption>
+
+<tr>
+<td COLSPAN="3">
+<center>&nbsp;</center>
+</td>
+</tr>
+
+<tr>
+<th>
+Job number:
+</th>
+<th>
+Title:
+</th>
+<th>
+Mode:
+</th>
+</tr>
+
+<tr align="center">
+<td>
+<input SIZE=20 Name="job_number" $fvalue>
+</td>
+
+<td>
+<select NAME=pic_type><!-- AdSpace spacedesc=search_pulldown pagepos=20 -->
+<option VALUE="recnote"$tvalue{"recnote"}>Receipt Note&nbsp;
+<option VALUE="jobsheet"$tvalue{"jobsheet"}>Job Sheet&nbsp;
+<option VALUE="custinfo"$tvalue{"custinfo"}>Customer Info&nbsp;
+<option VALUE="prclist"$tvalue{"prclist"}>Price List&nbsp;
+<option VALUE="quote"$tvalue{"quote"}>Quotes&nbsp;
+<option VALUE="notes"$tvalue{"notes"}>Notes&nbsp;
+<option VALUE="graph"$tvalue{"graph"}>Graph&nbsp;
+<option VALUE="invoice"$tvalue{"invoice"}>Invoice&nbsp;
+<option VALUE="report"$tvalue{"report"}>Report&nbsp;
+<option VALUE="results"$tvalue{"results"}>Results&nbsp;
+<option VALUE="sorder"$tvalue{"sorder"}>Sales Order&nbsp;
+<option VALUE="log-in"$tvalue{"log-in"}>Log-In&nbsp;
+<option VALUE="faxcover"$tvalue{"faxcover"}>Fax Cover&nbsp;
+<option VALUE="track"$tvalue{"track"}>Tracking Form&nbsp;
+<option VALUE="custody"$tvalue{"custody"}>Chain of Custody&nbsp;
+</select>
+</td>
+
+<td>
+<select NAME=pic_mode>
+<option VALUE="BW"$tvalue{"BW"}>Report Quality
+<option VALUE="Colour"$tvalue{"Colour"}>Colour
+</select>
+</td>
+</tr>
+
+<tr><td COLSPAN="3">&nbsp;</td></tr>
+
+<tr><td colspan="3">&nbsp;</td></tr>
+<tr align="center">
+<td></td>
+<td><input TYPE=SUBMIT Name="transcan" Value="Scan Now"></td>
+<td></td>
+</tr>
+
+
+</form>
+EOM
+;
+}
+
+sub HTMLAlert {
+print <<EOM
+<script language="Javascript">
+	alert("$_[0]");
+</script>
+EOM
+;
+}
+
+sub HTMLForm {
+print <<EOM
+<script language="Javascript">
+    doc_width = window.innerWidth;
+    if (!doc_width) {
+	doc_width = document.images['line'].width;
+    }
+    doc_width = doc_width/5-12;
+</script>
+EOM
+;
+}
+
+sub HTMLForm2 {
+print <<EOM
+<script language="Javascript">
+    document.write("<A HREF=\\\"http://$displaying_server/cgi-bin/Display_Pictures?pic=$dirname/$pic_name\\\"><IMG SRC=\\\"http://$displaying_server/cgi-bin/PNM_To_JPG_Converter?pic=$dirname/$pic_name&width="+doc_width+"\\\" ALT=\\\"$pic_name\\\"></A>");
+</script>
+EOM
+;
+}
+
+sub HTMLForm3 {
+print <<EOM
+<script language="Javascript">
+    document.write("<A HREF=\\\"http://$displaying_server/cgi-bin/Display_Pictures?pic=$dirname/$pic_name\\\"><IMG SRC=\\\"http://$displaying_server/cgi-bin/PNM_To_JPG_Converter?pic=$dirname/$pic_name&width="+(doc_width*5)+"\\\" ALT=\\\"$pic_name\\\"></A>");
+</script>
+EOM
+;
+}
+
+sub GetNum { # GetNum subroutine.
+
+    opendir(DIR,"$dirname")    or die "Can't open $dirname: $! \n";
+    @ofiles = readdir(DIR);
+    closedir(DIR);
+
+    foreach $file (@ofiles) {
+        ($fnum) = ($file =~ /^$pic_type-(\d+)/);
+        $num = $fnum > $num ? $fnum : $num; # this is in in case i forget to put in zero's before low digits. 
+    }
+    $num++;
+
+} # end subroutine.
+
+sub ScanSetup { # Scan setup Subroutine.
+
+    if ($colour eq "GRAY") {
+#
+# removing the threshold makes 6 point font blurred
+#
+	$scanopts="--resolution 150 --threshold 180 --mode Gray";
+    } 
+    else {
+#
+# Increasing the resolution to 300 does not improve scan quality of 6pt 
+# changing the threshold helps slightly
+#
+#	$scanopts="--resolution 180 --threshold 200 --mode Lineart";
+	$scanopts="--resolution 180 --threshold 150 --mode Lineart";
+    }
+    $A4="--pageheight 297 --pagewidth 210 -x 210 -y 297";
+    $endnum=$num+300;
+
+    $cmd="$scandir/scanadf $scanopts $A4 --source \"ADF DUPLEX\" -s $num -e $endnum -o $pic_name-%03d$tail";
+
+} # end subroutine.
+
+sub Scan { # Scan subroutine.
+#    system $cmd;
+    open (PIPEIN, $cmd ." 2>&1 |");
+#    open (FORKOUT,">$dirname.log");
+    while (<PIPEIN>){
+        if (/^Scanned document $dirname\/($pic_type.*$tail)$/) {
+            system("gzip $dirname/$1");
+            push(@files,$1. ".gz");
+        }
+#        print FORKOUT;
+    }
+#    close (FORKOUT);
+    close (PIPEIN);
+} # end subroutine.
+
+sub ScanPage {
+    $dirname = "/pics/$job_number";
+    $pic_name = sprintf("%s/%s",$dirname,$pic_type,$num);
+
+    &GetNum;
+    &ScanSetup;
+    &Scan;
+} # end subroutine.

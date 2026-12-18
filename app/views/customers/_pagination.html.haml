@@ -1,0 +1,4 @@
+- if page[:number] > 1
+  = link_to "Previous", url_for(request.query_parameters.merge(page[:key].to_s => page[:number] - 1, only_path: true))
+- if page[:more]
+  = link_to "Next", url_for(request.query_parameters.merge(page[:key].to_s => page[:number] + 1, only_path: true))

@@ -1,0 +1,166 @@
+= render "header", summary: @header.present?
+- unless @job.analysis_details_imported?
+  %p.notice Analysis LOD and units have not been imported. Reimport this job to view them.
+- unless @job.accreditation_imported?
+  %p.notice Analysis accreditation has not been imported. Reimport this job to view it.
+- if @missing_source_definitions.positive?
+  %p.notice= "Source test definitions are unavailable for #{@missing_source_definitions} analyses; their copied pilot values are shown instead."
+- issue = @job_details
+- fmt = ->(time) { time&.strftime("%d-%b-%Y") }
+- if @header
+  - quote_id, quote_label = @header.quote_label
+  %p.job-site
+    - if @header.lab
+      = "at #{@header.lab} for quotation ref "
+    - if quote_label
+      = QuoteSnapshot.exists?(quote_id) ? link_to(quote_label, quote_path(quote_id)) : quote_label
+    - elsif @job.quote_id
+      = "Quote #{@job.quote_id}"
+  - if @header.state
+    %p.job-state
+      Current stage:
+      %strong= @header.state["state_name"]
+  - if @header.credit_warning
+    %p.job-credit= "WARNING: credit status is #{@header.credit_warning}"
+  %dl.quote-meta.job-contacts
+    - @header.contacts.each do |contact|
+      %div
+        %dt= contact.role
+        %dd
+          %strong= contact.name
+          = "at #{contact.company}, #{contact.address}."
+          = "Tel: #{contact.tel}" if contact.tel
+          = "Fax: #{contact.fax}" if contact.fax
+          = "Email: #{contact.email}" if contact.email
+  - dates = [ [ "Date received", fmt.(@header.received_on) ], [ "Logged in", fmt.(issue.date_logged_in) ],
+    [ "Report due", fmt.(issue.report_due) ], [ "Analysis due", fmt.(issue.analysis_due || issue.report_due) ],
+    [ "Priority", @header.priority&.to_i ] ]
+- else
+  - dates = [ [ "Logged in", fmt.(issue.date_logged_in) ], [ "Report due", fmt.(issue.report_due) ] ]
+%dl.quote-meta
+  - dates.each do |label, value|
+    %div
+      %dt= label
+      %dd= value.presence || "-"
+.table-scroll
+  %table.quote-symbols
+    %thead
+      %tr
+        %th Project ID
+        %th Purchase order
+        %th Project site
+        %th Customer reference
+    %tbody
+      %tr
+        %td= issue.try(:project_id).presence || "-"
+        %td= issue.customer_purchase_order.presence || "-"
+        %td= issue.project_site.presence || "-"
+        %td= issue.customer_reference.presence || "-"
+- if issue.try(:notes).present?
+  %p.job-notes
+    %strong Job notes:
+    = issue.notes
+- if @header&.correspondence&.any?
+  %h2 Notes / correspondence
+  .table-scroll
+    %table.quote-symbols.quote-notes
+      %thead
+        %tr
+          %th Date
+          %th Contact
+          %th Note
+          %th State
+      %tbody
+        - @header.correspondence.each do |note|
+          - style = note_colour_style(note.state_colour)
+          %tr
+            %td.nowrap= note.noted_at&.strftime("%d-%b-%Y %H:%M")
+            %td= note.noted_by.presence || "-"
+            %td{ style: style }= simple_format(note.note)
+            %td{ style: style }= note.state_name.presence || "-"
+- if @header&.receipts&.any?
+  %h2 Reception records
+  .table-scroll
+    %table.quote-symbols
+      %thead
+        %tr
+          %th Receipt number
+          %th Items
+          %th Date
+          %th Description
+          %th Received by
+      %tbody
+        - @header.receipts.each do |receipt|
+          %tr
+            %td.num= receipt.recieve_id.to_i
+            %td.num= receipt.number_of_items.to_i
+            %td.nowrap= receipt.date_received&.strftime("%d-%b-%Y %H:%M:%S")
+            %td= receipt.description_of_items.presence || "-"
+            %td= receipt.received_by.to_s.upcase.presence || "-"
+%h2 Sample information
+- if @samples.empty?
+  %p No active sample records were found for this issue.
+- else
+  - names = @sample_details.attribute_names
+  .table-scroll.job-samples
+    %table.quote-table.job-sample-table
+      %thead
+        %tr
+          %th.num No.
+          %th Customer reference
+          %th Matrix
+          %th Condition
+          %th Storage
+          - names.each do |name|
+            %th= name
+          %th Tests
+      %tbody
+        - @samples.sort_by(&:number).each do |sample|
+          - row = @sample_details.rows[sample.source_sample_id.to_i]
+          - details = sample.source_details
+          %tr
+            %td.num= sample.label
+            %td= (row&.reference || details.customer_reference).presence || "-"
+            %td= sample.matrix_name.presence || "-"
+            %td
+              = (row&.condition || details.condition).presence || "-"
+              - if (row&.on_hold || details.on_hold.to_i == 1)
+                %strong.job-hold On hold
+            %td= row&.storage.presence || "-"
+            - names.each do |name|
+              %td= row&.attributes&.dig(name).presence || "-"
+            %td= sample.job_sample_tests.map(&:analysis).compact.uniq.sort.join(", ").presence || "-"
+- if @job_tests.any?
+  %h2 Tests
+  .table-scroll
+    %table.quote-table.job-tests
+      %thead
+        %tr
+          %th Analysis
+          %th Technique
+          %th Matrix
+          %th.num LOD
+          %th Units
+          %th Accreditation
+          %th Samples
+      %tbody
+        - @job_tests.each do |test, numbers|
+          - components = @component_groups.fetch(test.quote_item_id, [])
+          %tr
+            %td.analysis
+              - if components.any?
+                %details
+                  %summary= test.analysis
+                  %ul.job-components
+                    - components.sort_by { |component| [ component.analysis.to_s, component.technique.to_s ] }.each do |component|
+                      %li
+                        = component.analysis
+                        %small= [ component.technique, analysis_lod(component).presence, analysis_units(component).presence, analysis_accreditation(component).presence ].compact.join(" · ")
+              - else
+                = test.analysis
+            %td= test.technique.presence || "-"
+            %td= test.matrix_name.presence || "-"
+            %td.num= test.group_placeholder? || components.any? ? "-" : analysis_lod(test).presence || "-"
+            %td= test.group_placeholder? || components.any? ? "-" : analysis_units(test).presence || "-"
+            %td= test.group_placeholder? || components.any? ? "-" : analysis_accreditation(test).presence || "-"
+            %td= sample_ranges(numbers)

@@ -1,0 +1,2 @@
+show_foreign_keys: true
+simple_indexes: true

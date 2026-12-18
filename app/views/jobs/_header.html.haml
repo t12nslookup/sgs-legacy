@@ -1,0 +1,60 @@
+- summary = local_assigns[:summary]
+%details.quote-about
+  %summary Reconstruction notes
+  %p
+    Partial reconstruction for evaluation only; this is not the original issued document.
+    Some details and legacy formatting have not yet been reproduced.
+    - if summary
+      Sample colour coding, label printing, wiki links and CSA / BDM contact tables are not reproduced.
+- unless @job.source_issue
+  %p.notice Source job issue is unavailable; copied pilot details are shown instead.
+- if @missing_source_samples.positive?
+  %p.notice= "Source sample records are unavailable for #{@missing_source_samples} samples; copied pilot details are shown instead."
+%h1= "Job #{@job.reference}"
+- unless summary
+  %table.details
+    %tbody
+      %tr
+        %th Company
+        %td= @job.client_company
+      %tr
+        %th Contact
+        %td= @job.client_contact
+      %tr
+        %th Client reference
+        %td= @job_details.customer_reference
+      %tr
+        %th Purchase order
+        %td= @job_details.customer_purchase_order
+      %tr
+        %th Logged in
+        %td= @job_details.date_logged_in&.strftime("%d-%b-%Y")
+      %tr
+        %th Report due
+        %td= @job_details.report_due&.strftime("%d-%b-%Y")
+      %tr
+        %th Project site
+        %td= @job_details.project_site
+%p.job-nav
+  = link_to "Job sheet", job_path(@job)
+  = " | "
+  = link_to "Contract review", contract_review_job_path(@job)
+  = " | "
+  = link_to "Microbiology review", microbiology_review_job_path(@job)
+  = " | "
+  = link_to "Original contract reviews", documents_path(job: @job.job_id, review: "contract")
+  = " | "
+  = link_to "Original microbiology reviews", documents_path(job: @job.job_id, review: "microbiology")
+  = " | "
+  = link_to "Original job files", documents_path(job: @job.job_id)
+  - job_invoice_links(@job.id).each do |invoice_link|
+    = " | "
+    = invoice_link
+- if @job.quote_id && !summary
+  %p
+    = "Quote #{@job.quote_id} (imported issues; the exact issue used by this job has not been established):"
+    - if @linked_quotes.empty?
+      None imported.
+    - else
+      - @linked_quotes.each do |quote|
+        = link_to quote.reference, quote_path(quote)

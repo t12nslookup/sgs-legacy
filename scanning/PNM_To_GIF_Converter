@@ -1,0 +1,39 @@
+#!/usr/bin/perl
+
+do 'perl.pl';
+
+$pic_name = &param("pic");
+($dot,$type,$type2) = ($pic_name =~ /^\S+?(\.([^.]*))?(\.Z|\.gz)?$/);
+if ($type2) {
+    $type .= $type2;
+    $compcmd = $zcat;
+} else {
+    $compcmd = "cat";
+}
+
+if (!$type) { $type="pnm.Z"; }
+$inv_scale = &param("iscale");
+$scale = $inv_scale > 0 ? 1/$inv_scale : 1;
+$width = &param("width");
+
+$ty="gif"; # the type of the file to be displayed (Jpeg, or Gif mostly).
+
+if ($scale ne "1") { $scalecmd = "$netpbmdir/pnmscale $scale "; }
+if ($width ne "") { $scalecmd = "$netpbmdir/pnmscale -width $width "; }
+
+if ($ty eq "gif") {
+	$conv = "$netpbmdir/ppmquant 256 | $netpbmdir/ppmtogif";
+} elsif ($ty eq "png") {
+	$conv = "$netpbmdir/pnmtopng";
+} else {
+	$ty = "jpeg";
+	$conv = "$jpegdir/cjpeg -quality 95";
+}
+
+print "Content-type: image/$ty\n\n";
+$cmd = $scalecmd ? "$compcmd $pic_name| $scalecmd | $conv |" : "$compcmd $pic_name| $conv|";
+open(IN, $cmd);
+while (<IN>){ 
+    print;
+}
+close(IN);

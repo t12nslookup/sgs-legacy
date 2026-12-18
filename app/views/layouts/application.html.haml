@@ -1,0 +1,17 @@
+!!! 5
+%html
+  %head
+    %title SGS archive pilot
+    %meta{ name: "viewport", content: "width=device-width,initial-scale=1" }
+    = csrf_meta_tags
+    = csp_meta_tag
+    = stylesheet_link_tag :app, "data-turbo-track": "reload"
+  %body{class: content_for(:body_class)}
+    %nav
+      = link_to "Customers", customers_path
+      = link_to "Quotes", quotes_path
+      = link_to "Jobs", jobs_path
+      = link_to "Invoices", invoices_path
+      = link_to "Documents", documents_path
+    %main
+      = yield

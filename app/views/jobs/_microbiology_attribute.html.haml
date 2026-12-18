@@ -1,0 +1,6 @@
+- values = @review.attribute_values(sample, field)
+- if values.length > 1
+  %strong Multiple active values:
+  = values.map { |value| value.nil? ? "(empty)" : value }.join(" / ")
+- else
+  = values.first

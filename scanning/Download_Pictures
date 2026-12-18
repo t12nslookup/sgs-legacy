@@ -1,0 +1,19 @@
+#! /usr/bin/perl
+
+do 'perl.pl';
+
+$pic_name = param("pic");
+$jobnum = (param("Job_Number")) ? "&Job_Number=" . param("Job_Number") : "";
+
+ 
+if ($pic_name eq "") { $pic_name = "/blank.pnm"; }
+($dirname,$filename,$dot,$type,$type2) = ($pic_name =~ /^(\S+?\/)([^\/]*?(\.([^.]*))?(\.Z|\.gz)?)$/);
+
+
+open(DLFILE, "<$pic_name") ;
+@fileholder = <DLFILE>;  
+close (DLFILE) ;
+
+print "Content-Type:application/x-download\n";  
+print "Content-Disposition:attachment;filename=$filename\n\n";
+print @fileholder

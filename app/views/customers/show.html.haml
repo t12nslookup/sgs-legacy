@@ -1,0 +1,43 @@
+%p= link_to "Customers", customers_path
+%h1= @customer.name
+%p= "Customer ID #{@customer.company_id}"
+%p.notice
+  Pilot: records and laboratory results are limited to explicitly imported jobs;
+  complete customer history is not yet imported.
+  A missing item here does not mean it did not exist.
+%p Customer association uses the quote contact, the job's report recipient, or the invoice contact, respectively.
+%p= link_to "Search result trends", result_trends_customer_path(@customer)
+%p= link_to "Search registered samples and results", results_customer_path(@customer)
+= form_with url: customer_path(@customer), method: :get do |form|
+  = form.label :q, "Filter imported references, contacts or sample references"
+  = form.search_field :q, value: @query
+  = form.submit "Filter"
+%h2 Imported quotes
+- if @quotes[:rows].empty?
+  %p No imported quotes match.
+- else
+  %ul
+    - @quotes[:rows].each do |quote|
+      %li
+        = link_to "Quotation #{quote.reference}", quote_path(quote)
+        = " — #{quote_archive_status(quote)}"
+= render "pagination", page: @quotes
+%h2 Imported jobs
+- if @jobs[:rows].empty?
+  %p No imported jobs match.
+- else
+  %ul
+    - @jobs[:rows].each do |job|
+      %li
+        = link_to "Job #{job.reference}", job_path(job)
+        = link_to "Contract review", contract_review_job_path(job)
+        = link_to "Original job files", documents_path(job: job.job_id)
+= render "pagination", page: @jobs
+%h2 Imported invoices
+- if @invoices[:rows].empty?
+  %p No imported invoices match.
+- else
+  %ul
+    - @invoices[:rows].each do |invoice|
+      %li= link_to "Invoice #{invoice.reference}", invoice_path(invoice)
+= render "pagination", page: @invoices

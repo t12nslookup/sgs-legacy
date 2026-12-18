@@ -1,0 +1,16 @@
+- samples = group.expected_no_of_samples || 0
+- items.each do |item|
+  %tr.quote-item{class: ("quote-priced" if priced_items)}
+    %td.num= samples if @pricing && priced_items
+    %td.analysis= item.analysis
+    %td.num= analysis_lod(item)
+    %td= analysis_units(item)
+    %td= item.technique
+    %td.mid= analysis_accreditation_codes(item)
+    - item_price = (@pricing.unit_price(group, @pricing.item_price(item)) if @pricing && priced_items)
+    %td.num= archive_amount(item_price, @quote) if item_price
+    %td.num= archive_amount(item_price * samples, @quote) if item_price && samples > 0
+  - if @pricing && priced_items && @pricing.price_breaks(group).any?
+    %tr.quote-breaks
+      %td
+      %td{colspan: 7}= render "price_breaks", group: group, amount: @pricing.item_price(item)

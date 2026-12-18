@@ -1,0 +1,32 @@
+= render "header"
+%h2 Sample and test schedule
+%p This shows recorded sample/test relationships; sample types, classifications, attributes, review pricing and other sections are not yet reconstructed.
+%table.details
+  %tbody
+    %tr
+      %th Recorded expected value
+      %td= archive_amount(@job_details.expected_value, @job)
+    %tr
+      %th Recorded expected premium
+      %td= archive_amount(@job_details.expected_premium, @job)
+- show_depth = @samples.any? { |sample| !sample.source_details.depth.nil? }
+- show_location = @samples.any? { |sample| !sample.source_details.location.nil? }
+%table.schedule.job-schedule
+  %thead
+    = render "schedule_header", show_depth: show_depth, show_location: show_location, tests: @tests
+  %tbody
+    - @samples.each_with_index do |sample, index|
+      - if index.positive? && (index % 25).zero?
+        = render "schedule_header", show_depth: show_depth, show_location: show_location, tests: @tests
+      - item_ids = sample.job_sample_tests.map(&:quote_item_id)
+      - details = sample.source_details
+      %tr
+        %th.num= sample.label
+        %td= details.condition.presence || "-"
+        - if show_depth
+          %td= details.depth.presence || "-"
+        %td= details.customer_reference.presence || "-"
+        - if show_location
+          %td= details.location.presence || "-"
+        - @tests.each do |test|
+          %td.mid= item_ids.include?(test.quote_item_id) ? "x" : "-"

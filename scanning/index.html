@@ -1,0 +1,101 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<head>
+   <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+   <meta name="GENERATOR" content="Mozilla/4.5 [en] (X11; I; Linux 2.0.32 i486) [Netscape]">
+<script language="JavaScript">;
+<!-- 
+    // Use this function to retrieve a cookie.
+    function getCookie(name){
+    var cname = name + "=";
+    var dc = document.cookie;
+        if (dc.length > 0) {
+        begin = dc.indexOf(cname);
+            if (begin != -1) {
+            begin += cname.length;
+            end = dc.indexOf(";", begin);
+                if (end == -1) end = dc.length;
+                return unescape(dc.substring(begin, end));
+            }
+        }
+    return null;
+    }
+    var Company = getCookie("Company");
+    if (!Company) { Company = "SAL"; }
+
+    var this_host=location.host;
+    var displaying_server="limsgate.conceptlifesciences.com:129";
+    var scanning_server="scanpc";
+
+    document.write("<title>",this_host.substring(0,1).toUpperCase(), this_host.substring(1,this_host.length).toLowerCase(),"'s Scanner suite selector.</title>");
+
+//-->
+</script>
+</head>
+<body>
+<script language="JavaScript">;
+<!--
+document.write("<CENTER><H1>Welcome to ",Company,"'s Scanning Page.</H1></CENTER>");
+//-->
+</script>
+<center><H1>Select the page you want to go to.</H1></center>
+<p>
+<form>
+<center><table BORDER=2 CELLSPACING=0 WIDTH="90%" BGCOLOR="#99CCCC" BORDERCOLOR=black>
+<caption>&nbsp;</caption>
+
+<tr ALIGN=CENTER VALIGN=CENTER>
+<script language="JavaScript">;
+<!--
+if (Company == "SAI" || Company == "REC") {
+document.write("<td width=\"33%\">&nbsp;<p>");
+} else {
+document.write("<td width=\"50%\">&nbsp;<p>");
+}
+//-->
+</script>
+<input type="button"
+       value="Display Pictures"
+       onClick="location='http://'+displaying_server+'/cgi-bin/Display_Picture_Directories?company='+Company">
+<p>
+Script to display scanned images and jobs.
+<p> &nbsp;<p>
+</td>
+
+<script language="JavaScript">;
+<!--
+if (Company == "SAI" || Company == "REC") {
+    document.write("<td width=\"33%\">&nbsp;<p>\n");
+    document.write("<input type=\"button\"\n");
+    document.write("       value=\"Sane Scanner CGI\"\n");
+    document.write("       onClick=\"location='http://'+scanning_server+'/cgi-bin/scanner.cgi'\">\n");
+    document.write("<p>\n");
+    document.write("Script to enable scanning of documents for Jobs and reports.\n");
+    document.write("<p> &nbsp;<p>\n");
+    document.write("</td>\n");
+}
+//-->
+</script>
+
+<script language="JavaScript">;
+<!--
+if (Company == "SAI" || Company == "REC") {
+document.write("<td width=\"33%\">&nbsp;<p>");
+} else {
+document.write("<td width=\"50%\">&nbsp;<p>");
+}
+//-->
+</script>
+<input type="button"
+       value="Scanning Page"
+       onClick="location='http://'+scanning_server+'/cgi-bin/Scan_Pictures?company='+Company">
+<p>
+Script to enable scanning of documents for Jobs and reports.
+<p> &nbsp;<p>
+</td>
+</tr>
+
+</table></center>
+</form>
+</body>
+</html>

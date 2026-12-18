@@ -1,0 +1,28 @@
+- show_class = samples.any? { |sample| sample.our_class.present? }
+- show_location = samples.any? { |sample| sample.customer_location.present? || sample.sampletype_type_id.present? }
+%table.schedule.job-schedule
+  %thead
+    %tr
+      %th SAL Number
+      %th Sample Type
+      - if show_class
+        %th Sample Class
+      %th Customer Reference
+      - if show_location
+        %th Customer Location
+      - attributes.each do |field|
+        %th= field.name
+      %th Result Result
+  %tbody
+    - samples.each do |sample|
+      %tr
+        %td.num= format("%03d", sample.sample_number.to_i)
+        %td= @review.sample_type(sample).presence || "-"
+        - if show_class
+          %td= sample.classification&.description.presence || "-"
+        %td= render "microbiology_reference", sample: sample, resolve_leachate: false
+        - if show_location
+          %td= (@review.combined_references(sample).empty? && [sample.sample_type&.code, sample.customer_location].compact.join(" ").presence) || "-"
+        - attributes.each do |field|
+          %td= render "microbiology_attribute", sample: sample, field: field
+        %td.mid -

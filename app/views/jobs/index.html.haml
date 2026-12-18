@@ -1,0 +1,8 @@
+%h1 Imported job issues
+%p.notice Partial reconstructions from copied database records; not original issued documents.
+- if @jobs.empty?
+  %p No job issues have been imported.
+- else
+  %ul
+    - @jobs.each do |job|
+      %li= link_to "Job #{job.reference}", job_path(job)

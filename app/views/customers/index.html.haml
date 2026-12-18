@@ -1,0 +1,17 @@
+%h1 Customers
+%p.notice
+  Pilot: only customers associated with explicitly imported records are shown.
+  The complete customer and results archive has not yet been imported.
+- if @unassigned
+  %p.notice Some imported records have no customer association; reimport them or use the global record lists.
+= form_with url: customers_path, method: :get do |form|
+  = form.label :q, "Customer name"
+  = form.search_field :q, value: @query
+  = form.submit "Find customers"
+- if @customers[:rows].empty?
+  %p No imported customers match.
+- else
+  %ul
+    - @customers[:rows].each do |customer|
+      %li= link_to "#{customer.name} (#{customer.company_id})", customer_path(customer)
+= render "pagination", page: @customers

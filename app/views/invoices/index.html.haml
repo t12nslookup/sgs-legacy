@@ -1,0 +1,32 @@
+%h1 Imported invoices
+%p.notice Reconstructions from copied database records; scanned originals are linked from each invoice.
+- if @invoices.empty? && @snapshot_only.empty?
+  %p No invoices have been imported.
+- else
+  %table.quote-symbols
+    %thead
+      %tr
+        %th Invoice
+        %th Type
+        %th Date
+        %th.num Value
+        %th Scan
+    %tbody
+      - @invoices.each do |invoice|
+        %tr
+          %td= link_to InvoiceDetail.number_for(invoice), invoice_path(invoice.invoice_id.to_i)
+          %td= @type_names[invoice.invtype_invoice_type_id.to_i] || "-"
+          %td= invoice.when_invoiced.strftime("%d-%b-%Y")
+          %td.num= number_with_precision(invoice.invoiced_value, precision: 2, delimiter: ",")
+          %td
+            - if File.file?(InvoiceDetail.pdf_path(invoice.invoice_id.to_i))
+              = link_to "PDF", pdf_invoice_path(invoice.invoice_id.to_i), target: "_blank", rel: "noopener"
+            - else
+              %span.job-hold missing
+      - @snapshot_only.each do |invoice|
+        %tr
+          %td= link_to "Invoice #{invoice.reference}", invoice_path(invoice)
+          %td -
+          %td -
+          %td.num -
+          %td -

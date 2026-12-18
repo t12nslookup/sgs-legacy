@@ -1,0 +1,125 @@
+- displayed_results = @search.visible_results(sample)
+- tested, total = @search.test_counts(sample)
+%section.registered-sample
+  %h2= "Registered sample #{sample.id.to_i}"
+  %table.details
+    %tbody
+      %tr
+        %th Branch
+        %td= sample.archive_branch_name
+      %tr
+        %th Product
+        %td= sample.archive_product_name || "Not recorded"
+      %tr
+        %th Testing template
+        %td= sample.archive_template_name || "Not recorded"
+      %tr
+        %th Schedule
+        %td= sample.archive_schedule_name || "Not recorded"
+      %tr
+        %th Registered
+        %td= sample.created_at&.strftime("%d %b %Y %H:%M")
+      %tr
+        %th Testing date
+        %td= sample.date_of_test&.strftime("%d %b %Y")
+      %tr
+        %th Received
+        %td= sample.archive_received ? sample.archive_received.strftime("%d %b %Y %H:%M") : "Not received or receipt not recorded"
+      %tr
+        %th Report due
+        %td= sample.archive_report_due&.strftime("%d %b %Y")
+      %tr
+        %th Production date
+        %td= sample.date_of_production&.strftime("%d %b %Y")
+      %tr
+        %th Price
+        %td= sample.price.nil? ? "Not recorded" : "#{sample.price.to_s('F')} (currency not recorded)"
+      %tr
+        %th Job
+        %td
+          - if sample["Job_id"]
+            = sample["Job_id"].to_i
+            - if sample.archive_job_snapshot_id
+              = link_to "Job sheet", job_path(sample.archive_job_snapshot_id.to_i)
+            = link_to "Original job files", documents_path(job: sample["Job_id"].to_i)
+          - else
+            Not recorded
+      %tr
+        %th Tests done
+        %td= "#{tested} of #{total}"
+      %tr
+        %th Review status
+        %td= @search.review_status(sample)
+      %tr
+        %th Lab reports
+        %td
+          = @search.report_counts.fetch(sample.id, 0)
+          - if @search.report_counts.fetch(sample.id, 0).positive?
+            %small Report details are not imported; check the original job files.
+      - if sample.retest_id
+        %tr
+          %th Retest group
+          %td
+            = sample.retest_id.to_i
+            - if sample.testing_type_id == 10000
+              This sample has been retested.
+            - elsif sample.testing_type_id == 10001
+              This sample is a retest.
+            = link_to "Related imported samples", results_customer_path(@customer, retest_id: sample.retest_id.to_i)
+      - @search.sample_attributes.fetch(sample.id, []).each do |attribute|
+        %tr
+          %th= attribute["name"]
+          %td= ([10001, 10020].include?(attribute["product_barcodefield_type_id"].to_i) ? attribute["option_name"] : attribute["value"]) || "—"
+  - caveats = @search.caveats.fetch(sample.id, [])
+  - if caveats.any?
+    %details
+      %summary= "#{caveats.size} result caveat(s)"
+      %ul
+        - caveats.each do |caveat|
+          %li= "#{caveat['full_test_name']}#{' (historical test)' if caveat['test_expired'].to_i != 0}: #{caveat['description']}"
+  %details
+    %summary= "#{displayed_results.size} matching test/result row(s)"
+    - if displayed_results.empty?
+      %p No matching laboratory results were found in the imported records.
+    - else
+      .table-scroll
+        %table.analyses
+          %thead
+            %tr
+              %th Test
+              %th Matrix
+              %th LOD
+              %th Result
+              %th Units
+              %th Limits / warning
+              %th Status
+              %th Result test date
+              %th Job logged in
+              %th Accreditation
+          %tbody
+            - displayed_results.each do |result|
+              %tr
+                %td= [result[:prefix], result[:full_test_name], result[:postfix]].compact.join(" ").strip
+                %td= result[:matrix_name]
+                %td= result.lod.nil? ? "—" : result.decimal(result.lod)
+                %td
+                  = result.display_value
+                  - unless result[:result_value].nil?
+                    %br
+                    %small= "Recorded numeric value: #{result.decimal(result[:result_value])}"
+                  - if result[:no_result_obtained] == 1
+                    %br
+                    %small No result obtained flag
+                  - unless result[:state_of_result].nil?
+                    %br
+                    %small= result[:state_of_result] == 2 ? "Reviewed" : "Preliminary"
+                %td= [result[:top_unit], result[:bottom_unit]].compact.reject { |unit| unit.casecmp?("ABSOLUTE") }.join("/")
+                %td= "Min: #{result[:minimum] || '—'}; warning: #{result[:warning] || '—'}; max: #{result[:maximum] || '—'}"
+                %td= result.display_status || "—"
+                %td= result[:result_date]&.strftime("%d %b %Y")
+                %td= result[:date_logged_in]&.strftime("%d %b %Y")
+                %td
+                  = result[:accreditation_name]
+                  - if result[:result_accreditation_name].present? && result[:result_accreditation_name] != result[:accreditation_name]
+                    %br
+                    %small= "Result: #{result[:result_accreditation_name]}"

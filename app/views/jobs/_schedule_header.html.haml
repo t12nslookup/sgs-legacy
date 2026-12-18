@@ -1,0 +1,10 @@
+%tr
+  %th Our Number
+  %th Sample Condition
+  - if show_depth
+    %th Customer Top Depth
+  %th Customer Reference
+  - if show_location
+    %th Customer Location
+  - tests.each do |test|
+    %th= test.analysis

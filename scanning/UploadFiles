@@ -1,0 +1,293 @@
+#!/bin/perl -w
+
+#use strict;
+
+# we need to use CGI.pm to stay sane.
+use CGI;
+use File::Copy;
+
+# Tell CGI to put the errors out to the browser ... essential for testing
+use CGI::Carp qw ( fatalsToBrowser ); 
+
+# set the maximum file upload value ... 40Mb should hopefully be enough for now.
+$CGI::POST_MAX = 1024 * 40000;
+
+do 'LIMS.pl';
+
+my $query = new CGI;
+
+# put out a "nice" w3c compliant header.
+print "Content-type: text/html\r\n\r\n";
+print "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\"
+        \"http://www.w3.org/TR/html4/loose.dtd\">\n";
+
+print "<HTML>\n";
+print "<HEAD>\n";
+print "<meta http-equiv=\"Content-Type\" content=\"text/html;charset=utf-8\">\n";
+
+my $jobnum = &safenum($query->param("job_number"));
+my $submit= $query->param("Submit");
+my $category= lc($query->param("category"));
+my $dirname= $query->param("dir");
+
+if ($dirname) {
+    $dirname =~ s/^\/pics\/SAL//g; # remove prefix
+    $dirname =~ s/^\/+//g; # remove all leading /'s
+    $dirname =~ s/\.\.//g; # remove ..'s
+    $dirname =~ s/\/*$//;  # remove trailing /'s
+    $dirname =~ s/\/+/\//g;  # remove double /'s
+}
+
+# we're trying to keep people within their category.
+
+# If there is no category set, but there is a directory passed in
+# try to infer the category from the directory of each category.
+# this will keep working as long as "scans" is the first in the list.
+#
+if ((!$category || !$basehttpdir{$category}) && $dirname) {
+    foreach $key (keys %basehttpdir) {
+        if ($dirname =~ /^$basehttpdir{$key}/) {
+            $category = $key;
+        }
+    }
+}
+
+# if there is no category, just set it to the "scans" default.
+if (!$category) {
+    $category = "scans";
+}
+
+# if there isn't a directory, or it doesn't match the base of the
+# current category, use the base of the current category.
+#
+if (!$dirname || $dirname !~ /^$basehttpdir{$category}/) {
+    $dirname = $basehttpdir{$category};
+}
+
+if (!$jobnum && $dirname && $category eq "scans") {
+    $jobnum = &safenum($dirname);
+}
+
+my $upload_dir;
+if ($jobnum) {
+    $upload_dir = "$basescandir/$jobnum";
+} elsif ($dirname && -d "$basescandir/$dirname") {
+    $upload_dir = "$basescandir/$dirname";
+}
+
+# variables for displaying text (remove data the user doesn't need to see, like the PATH)
+my $display_dir = $upload_dir;
+$display_dir =~ s/$basescandir\/$basehttpdir{$category}\/?//;
+my $display_category = ucfirst($category);
+
+if ($upload_dir) {
+    print "<TITLE>$display_category File Uploading to $display_dir</TITLE>";
+} else {
+    print "<TITLE>$display_category File Uploading</TITLE>";
+}
+
+print "<\/HEAD>\n";
+print "<BODY>\n";
+
+print "<DIV align=\"center\">\n";
+if ($upload_dir) {
+    print "<H3>$display_category File Uploading to $display_dir</H3>\n";
+} else {
+    print "<H3>$display_category File Uploading</H3>\n";
+}
+# Variable of all passed in params
+my @names = $query->param;
+
+# variable to store the file names.
+my @files;
+
+# variable to store the file handles.
+my @fhs;
+
+my @tmpfiles;
+my @tmpfhs;
+
+for my $eachname (@names) {
+    if ($eachname =~ /^My_File/) {
+        @tmpfiles = $query->param($eachname);
+        @tmpfhs = $query->upload($eachname);
+
+        for my $eachfile (@tmpfiles) {
+            push (@files, $eachfile);
+        }
+        for my $eachfh (@tmpfhs) {
+            push (@fhs, $eachfh);
+        }
+    }
+}
+
+# If we have files to upload then
+if ($#files > 0 && $upload_dir) {
+
+    if (!(-d "$upload_dir")) {
+        mkdir("$upload_dir",510) or print $@;
+        chmod(0777,"$upload_dir");
+    }
+
+    # loop through the list of files ...
+    for my $fn (0 .. $#files) {
+
+        # get and store the names and file handles of the uploaded files
+        my $filename = $files[$fn];
+        my $fh = $fhs[$fn];
+
+        if (!$filename) { next; }
+        # strip the directory, and cleanup the name (no spaces or bad characters)
+        $filename =~ m/^.*?(\\|\/)?([^\\\/]*)/; # strip the remote path and keep the filename
+        my $name = $2;
+        $name =~ tr/ /_/;
+        $name =~ tr/-.+_a-zA-Z0-9//cd;
+
+        my $safename = &getFileName($upload_dir,$name);
+        my $tmpname;
+        if (!$jobnum) {
+            $tmpname = "/tmp/$$-$safename";
+        } else {
+            $tmpname = "/tmp/$jobnum-$safename";
+        }
+
+        # If we have a file handle (might be broken, might not have uploaded correctly)
+        if (defined($fh)) {
+
+            # open a file with the "same" name on the disk, and set it to binary transfer mode.
+#            open(UPLOADFILE, ">$upload_dir/$safename") or die "Can't open '$upload_dir/$name': $!";
+            open(UPLOADFILE, ">$tmpname") or die "Can't open '$tmpname': $!";
+            binmode UPLOADFILE;
+
+            # read from the file handle, and write to the output file.
+            while(<$fh>) {
+                print UPLOADFILE;
+            }
+
+            # close the file.
+            close UPLOADFILE;
+
+            # check that the file has "size" ...
+            my $size= (-s "$tmpname");
+            if ($size > 1) {
+                move("$tmpname","$upload_dir/$safename") or die ("Cannot create $upload_dir/$safename");
+
+                # make sure that the permissions are ok.
+                chmod(0664,"$upload_dir/$safename");
+            } else {
+                unlink ("$tmpname");
+            }
+
+
+            print "Hooray! ... File $safename uploaded!<BR>\n";
+        } elsif ($filename) {
+            print "Boo! ... File $name not uploaded!<BR>\n";
+        }
+    }
+
+    # put out a nice break ...
+    print "<HR><BR/>\n";
+} elsif ($#files > 0) {
+    print "No Job Number entered. Files not uploaded.<BR>\n";
+
+    # put out a nice break ...
+    print "<HR><BR/>\n";
+}
+
+# very important the form must be multipart.
+print "<form id=\"theform\" enctype=\"multipart/form-data\" action=\"#\" method=\"POST\">\n";
+
+print "<script language=\"Javascript\">\n";
+print "function addinputfield()\n";
+print "{\n";
+print "      var f = document.getElementById(\"FileFields\");\n";
+print "      var x = document.createElement(\"INPUT\");\n";
+print "      var y = document.createElement(\"BR\");\n";
+print "      var z = document.createTextNode(\"\\n\");\n";
+print "\n";
+print "      x.type = \"file\";\n";
+print "      x.size = \"50\";\n";
+print "      x.name =\"My_File\";\n";
+print "\n";
+print "      f.appendChild(x);\n";
+print "      f.appendChild(y);\n";
+print "      f.appendChild(z);\n";
+print "\n";
+print "      return true;\n";
+print "}\n";
+print "</script>\n";
+
+if ($category) {
+    print "<form hidden name=\"category\" value=\"$category\">\n";
+}
+if ($dirname && $category ne "scans") {
+    print "<form hidden name=\"dir\" value=\"$dirname\">\n";
+} else {
+    print "Job_Number: ";
+    if ($jobnum) {
+        print "<input SIZE=20 Name=\"job_number\" value=\"$jobnum\"><BR/><BR/>\n";
+    } else {
+        print "<input SIZE=20 Name=\"job_number\"><BR/><BR/>\n";
+    }
+}
+
+# Open up the section that is allowed to expand using javascript.
+print "<DIV align=\"center\" id=\"FileFields\" ddattacher=\"addme\">\n";
+
+# put out 'N' form input boxes.
+for (my $i=0;$i<10;$i++) {
+    print "<input type=\"file\" name=\"My_File\" size=\"50\"><br/>\n";
+}
+print "<\/DIV>\n";
+
+print "<BR/>\n";
+# Call the Javascript to add more fields
+print "<input id=\"addme\" type=\"button\" onclick=\"javascript:return addinputfield();\" type=\"Add Button\" value=\"Add Input Field\" />\n";
+
+# put a Submit button out
+print "<input type=\"submit\" value=\"Upload Files\" name=\"Submit\">\n";
+
+# close up and finish.
+print "<\/form>";
+print "<BR/><HR/><BR/>\n";
+print "<A HREF=\"https://addons.mozilla.org/en-US/firefox/addon/2190\">Useful Firefox \"Drag and Drop\" extension<\/A>\n";
+print "<\/DIV>\n";
+print "<\/BODY>\n";
+print "<\/HTML>\n";
+
+exit;
+
+sub safenum {
+    my($arg) = @_;
+    if ($arg) {
+        $arg =~ s/[^0-9\.\-\+]//g;
+    }
+    return $arg;
+}
+
+sub getFileName {
+    my ($dirname,$filename) = @_;
+    my $newfilename;
+
+    if (-e "$dirname/$filename") {
+        my ($basename,$ext) = ($filename =~ /^(.*?)(\.[^.]*)$/);
+        my $fnum;
+        my $num = 0;
+
+        opendir(DIR,"$dirname")    or die "Can't open $dirname: $! \n";
+        my @ofiles = readdir(DIR);
+        closedir(DIR);
+
+        foreach my $file (@ofiles) {
+            ($fnum) = ($file =~ /^$basename-(\d+)$ext$/);
+            $num = $fnum > $num ? $fnum : $num;
+        }
+        $num++;
+
+        $newfilename="${basename}-${num}${ext}";
+    } else {
+        $newfilename = $filename;
+    }
+
+    return "$newfilename";
+}

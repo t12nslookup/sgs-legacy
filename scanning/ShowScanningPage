@@ -1,0 +1,62 @@
+#! /usr/bin/perl
+print "Content-type: text/html\r\n\r\n";
+
+do 'perl.pl';
+#
+#while (($key, $value) = each %ENV) {
+#	print "$key = $value<P>"; }
+#
+# use CGI::Request;
+#$request= new CGI::Request;
+my $Action=param('Action');
+my $ScanningServer=param('ScanningServer');
+my $job_number=&safenum(param('job_number'));
+
+print "<html>\n";
+print "<head>\n";
+print "<META HTTP-EQUIV=\"Pragma\" NAME=\"no-cache\" CONTENT=\"no-cache\">\n";
+print "<META HTTP-EQUIV=\"Expires\" NAME=\"Expires\" CONTENT=\"-1\">\n";
+print "</HEAD>\n";
+print "<BODY bgcolor=white>\n";
+
+# Check that the scanning server is actually in the list of servers.
+my $found = 0;
+foreach $key (keys %ScanningServers) 
+{
+    if ($ScanningServers{$key} =~ /$ScanningServer/) {
+        $found = -1;
+        last;
+    }
+}
+
+# if the scanning server is in the list then redirect the url.
+if ($found) { 
+
+    my $url="http://$ScanningServer/cgi-bin/Scan_Pictures";
+    my $url_text="Show Scanning Page";
+
+    if ($ScanningServer =~ /(brain|man)store/) {
+        $url="http://$ScanningServer/cgi-bin/UploadFiles";
+    }
+
+    if ($job_number) { $url .= "\?job_number=$job_number"; }
+
+    print "<script language=\"javascript\">\n";
+    print "document.location.replace(\"$url\");\n";
+    print "</script>\n";
+    print "<noscript\n";
+    print "<a href=\"$url\">$url_text</a>\n";
+    print "</noscript>\n";
+} else {
+    print "<DIV ALIGN=\"center\"><H1>Invalid Scanning Server</H1></DIV>\n";
+}
+print "</body>\n";
+print "</html>\n";
+
+exit;
+
+sub safenum {
+    my($arg) = @_;
+    $arg =~ s/[^0-9\.\-\+]//g;
+    return $arg;
+}

@@ -1,0 +1,19 @@
+%table.analyses
+  %thead
+    %tr
+      %th File
+      %th Size
+      %th Actions
+  %tbody
+    - files.each do |file|
+      %tr
+        %td
+          = file[:name]
+          - if file[:description].present?
+            %br
+            %small= file[:description]
+        %td= number_to_human_size(file[:size])
+        %td
+          - if file[:previewable]
+            = link_to "View", document_file_path(job: @job, name: file[:name], preview: 1), target: "_blank", rel: "noopener"
+          = link_to "Download", document_file_path(job: @job, name: file[:name])

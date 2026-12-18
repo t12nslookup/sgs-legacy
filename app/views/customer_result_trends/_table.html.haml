@@ -1,0 +1,67 @@
+%h2= table.label
+- heading_count = 4 + (@search.extra_details ? 4 : 0) + (@search.statistics ? 3 : 0)
+- fixed_headings = []
+- fixed_headings.concat([["Test sample", "extra-0"], ["Technique", "extra-1"], ["Accreditation", "extra-2"], ["Default LOD", "extra-3"]]) if @search.extra_details
+- fixed_headings.concat([["Units", "unit"], ["No. samples analysed", "count-0"], ["Positives found", "count-1"]])
+- fixed_headings.concat([["Min", "stat-0"], ["Mean", "stat-1"], ["Max", "stat-2"]]) if @search.statistics
+.table-scroll.trends-scroll{tabindex: "0", role: "region", "aria-label": "#{table.label} results"}
+  %table.schedule.trends-table.trends-table--horizontal{class: ("trends-table--expanded" if @search.extra_details || @search.statistics), style: "--trends-sample-count: #{table.samples.size}; --trends-extra-count: #{@search.extra_details ? 4 : 0}; --trends-stat-count: #{@search.statistics ? 3 : 0}"}
+    %colgroup
+      %col.trends-determinand
+      - if @search.extra_details
+        %col.trends-extra{span: 4}
+      %col.trends-unit
+      %col.trends-count{span: 2}
+      - if @search.statistics
+        %col.trends-stat{span: 3}
+      %col.trends-sample{span: table.samples.size}
+    %tbody
+      - [["SGS sample reference", :reference], ["Customer sample reference", :customer_ref], ["Type", :type], ["Site", :site], ["Logged in", :logged_in]].each_with_index do |(label, field), index|
+        %tr{class: ("trends-sticky-row" if index < 2)}
+          %th.trends-fixed.trends-fixed-group{colspan: heading_count, scope: "row"}
+            = trends_cell(label)
+          - table.samples.each do |sample|
+            %th
+              - if field == :reference
+                .trends-cell= link_to "#{sample[:job_id]} #{format('%03d', sample[:number])}", documents_path(job: sample[:job_id])
+              - else
+                = trends_cell(field == :logged_in ? sample[field]&.strftime("%d %b %y") : sample[field])
+      - table.attribute_names.each do |name|
+        %tr
+          %th.trends-fixed.trends-fixed-group{colspan: heading_count, scope: "row"}
+            = trends_cell(name)
+          - table.samples.each do |sample|
+            %th
+              = trends_cell(table.attribute_values(sample, name))
+      %tr.trends-sticky-row
+        %th.trends-fixed.trends-fixed-primary{scope: "col"}
+          .trends-cell Determinand
+        - fixed_headings.each do |label, position|
+          %th.trends-fixed{class: "trends-fixed-#{position}", scope: "col"}
+            = trends_cell(label)
+        - table.samples.each do |sample|
+          %th{scope: "col"}
+            = trends_cell("#{sample[:job_id]} #{format('%03d', sample[:number])}")
+      - table.rows.each do |row|
+        %tr
+          %th.trends-fixed.trends-fixed-primary{scope: "row"}
+            = trends_cell(row.name)
+          - fixed_values = []
+          - if @search.extra_details
+            - fixed_values.concat([row.extraction, row.technique, row.accreditation, row.default_lod&.to_s("F")])
+          - fixed_values.concat([row.units, row.count, row.positives])
+          - fixed_values.concat([row.minimum, row.mean, row.maximum]) if @search.statistics
+          - fixed_values.zip(fixed_headings).each do |value, (_, position)|
+            %td.trends-fixed{class: "trends-fixed-#{position}"}
+              = trends_cell(value)
+          - row.cells.each do |cell|
+            %td{class: ("trends-status-#{cell.status}" if cell.status), title: cell.description}
+              .trends-cell.trends-result{class: ("trends-empty" if cell.values.all?(&:blank?))}
+                - if cell.status
+                  %span.visually-hidden= "#{cell.status}: #{cell.description}"
+                - if cell.values.all?(&:blank?)
+                  = "-"
+                - else
+                  - cell.values.reject(&:blank?).each do |value|
+                    .trends-result-value= value
+%p.trends-scroll-warning{hidden: true} The window is too short to keep the table headers fixed while scrolling.

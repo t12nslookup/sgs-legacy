@@ -1,0 +1,102 @@
+#! /usr/bin/perl
+print "Content-type: text/html\r\n\r\n";
+
+do 'perl.pl';
+
+$dirname = (param("dir")) ? param("dir") : "/pics";
+$dirname =~ s/\.\.//g; # remove ..'s
+$dirname =~ s/\/*$//;  # remove trailing /'s
+$jobnum = (param("Job_Number")) ? "&Job_Number=" . param("Job_Number") : "";
+$start = (param("start")) ? param("start") : 0;
+$prev = $start-10;
+$next = $start+10;
+
+print "<TITLE> Thumb Nails of $dirname </TITLE>\n";
+print "<CENTER><H3> Thumb Nails of $dirname </H3></CENTER>\n";
+
+&Line;
+&Cookie_Script;
+
+&HTMLForm;
+
+opendir(DIR,"$dirname")	or die "Can't open $dirname: $! \n";
+@dir = readdir(DIR);
+closedir(DIR);
+
+foreach $file (@dir) {
+    ($dot,$type,$type2) = ($file =~ /^\S+?(\.([^.]*))?(\.Z|\.gz)?$/);
+    if ((!-d "$dirname/$file") && 
+          ( lc($type) =~ /^jpe?g$/ || lc($type) eq "gif" || lc($type) =~ /^p[bgnp]m$/ )) {
+        push(@files,$file);
+    }
+}
+@files = sort Alphabetically @files;
+
+&HeadorFoot;
+
+print "<P><CENTER><TABLE WIDTH=100% BORDER=1 COLS=5 BGCOLOR=\"#7EDDC3\">\n";
+
+for($n=$start;$n<@files && $n<$start+10; $n+=5){
+    print "<TR>"; #<P>Next 5<P>"; 
+    for($i=0;$i<=4; $i++){
+        $pic_name = "$dirname/$files[$i+$n]";
+        ($dot,$type,$type2) = ($pic_name =~ /^\S+?(\.([^.]*))?(\.Z|\.gz)?$/);
+        print "<TD><CENTER>";
+        if ( $files[$i+$n] eq "") {
+            print "End of Files:"; 
+        } elsif ( lc($type) =~ /^jpe?g$/ || lc($type) eq "gif" ) {
+            print "<A HREF=\"http://$displaying_server/cgi-bin/Display_Pictures?pic=$pic_name$jobnum\"><IMG SRC=\"$pic_name\" ALT=\"$files[$i+$n]\" WIDTH=100%></A><BR>";
+        } else {
+            &HTMLForm2;
+        }
+        print "</CENTER></TD>\n";
+    }
+    print "</TR>";
+}
+print "</TABLE><CENTER><P>";
+print "<p>\n";
+
+&HeadorFoot;
+print "</body></html>";
+
+sub HeadorFoot {
+
+    print "<CENTER><table width=80% border cellspacing=0 cellpadding=5><tr>\n";
+    print "<td><A HREF=\"http://$server_name/cgi-bin/Display_Picture_Directories?dir=$dirname$jobnum\">This Directory</A>.</td>\n";
+    if ($prev>=0) {
+        print "<td><A HREF=\"$script_file?dir=$dirname&start=$prev$jobnum\">Previous Set</A>.</td>\n";
+    } else {
+        print "<td>Previous Set.</td>\n";
+    }
+    if ($next<@files) {
+        print "<td><A HREF=\"$script_file?dir=$dirname&start=$next$jobnum\">Next Set</A>.</td>\n";
+    } else {
+        print "<td>Next Set.</td>\n";
+    }
+    print "<td><script language=\"JavaScript\"><!--\n";
+    print "document.write (\"<A HREF=\\\"http://$server_name/cgi-bin/Display_Picture_Directories\?$jobnum\\\">Contents</A>.\");\n";
+    print "//--></script></td>\n";
+    print "</tr></table></CENTER>\n";
+}
+
+sub HTMLForm {
+print <<EOM
+<script language="Javascript">
+    doc_width = window.innerWidth;
+    if (!doc_width) {
+	doc_width = document.images['line'].width;
+    }
+    doc_width = doc_width/5-12;
+</script>
+EOM
+;
+}
+
+sub HTMLForm2 {
+print <<EOM
+<script language="Javascript">
+    document.write("<A HREF=\\\"http://$displaying_server/cgi-bin/Display_Pictures?pic=$pic_name$jobnum\\\"><IMG SRC=\\\"http://$displaying_server/cgi-bin/PNM_To_JPG_Converter?pic=$pic_name&width="+doc_width+"\\\" ALT=\\\"$files[$i+$n]\\\"></A>");
+</script>
+EOM
+;
+}

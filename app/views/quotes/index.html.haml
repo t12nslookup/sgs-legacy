@@ -1,0 +1,10 @@
+%h1 Quote archive pilot
+%p.notice Partial reconstructions from copied database records; not original issued documents.
+- if @quotes.empty?
+  %p No quotes have been imported.
+- else
+  %ul
+    - @quotes.each do |quote|
+      %li
+        = link_to "Quotation #{quote.reference}", quote_path(quote)
+        = " — #{quote_archive_status(quote)}"

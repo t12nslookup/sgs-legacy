@@ -1,0 +1,158 @@
+%p= link_to "All imported quotes", quotes_path
+- unless @pricing
+  %p.notice Pricing has not been imported. Reimport this quote before using its prices.
+- if @pricing_source_issue
+  %p.notice= "Source pricing could not be used because #{@pricing_source_issue}; copied pilot pricing is shown instead."
+- unless @quote.analysis_details_imported?
+  %p.notice Analysis LOD and units have not been imported. Reimport this quote to view them.
+- unless @quote.accreditation_imported?
+  %p.notice Analysis accreditation has not been imported. Reimport this quote to view it.
+- if @missing_source_definitions.positive?
+  %p.notice= "Source test definitions are unavailable for #{@missing_source_definitions} analyses; their copied pilot values are shown instead."
+- unless @quote.source_attempt
+  %p.notice Source quote issue is unavailable; copied pilot text and issue date are shown instead.
+%details.quote-about
+  %summary Reconstruction notes
+  %p
+    Partial reconstruction for evaluation only. Prices are reconstructed and need comparison with issued quotations.
+    Standard terms and conditions are not reproduced.
+    This is not the original issued quotation.
+  %p LODs, units and accreditation use imported source definitions where available; those definitions may differ from the issued quote.
+%h1= "QUOTATION - #{@quote.reference}"
+%p.quote-status= quote_archive_status(@quote)
+- contact = [ [ "For the attention of", @quote.client_contact ], [ "Company", @quote.client_company ],
+  [ "Telephone", @quote.client_phone ], [ "Fax", @quote.client_fax ],
+  [ "Date of issue", @quote_content.issued_at&.strftime("%d-%b-%Y")&.upcase ], [ "Quote ref", @quote.reference ],
+  [ "From", @quote.quoter_name ], [ "Direct dial", @quote.quoter_phone ], [ "Email", @quote.quoter_email ] ]
+%dl.quote-meta
+  - contact.each do |label, value|
+    %div
+      %dt= label
+      %dd= value.presence || "-"
+- if @history.any?
+  %dl.quote-meta.quote-history
+    - @history.each do |entry|
+      %div
+        %dt= entry[:title]
+        %dd
+          - text = entry[:label] ? "Q#{entry[:label]}" : "Attempt #{entry[:id]}"
+          - if entry[:archived]
+            = link_to text, quote_path(entry[:id])
+          - else
+            = text
+            %small (not in this archive copy)
+.quote-text= sanitize(@quote_content.top_text, tags: %w[p br b strong i em u ul ol li], attributes: [])
+- @matrix_sections.each do |matrix_name, groups|
+  %h2.quote-matrix= matrix_name || "Other analyses"
+  .table-scroll
+    %table.quote-table
+      = render "colgroup"
+      %thead
+        %tr
+          %th.num No.
+          %th Analysis
+          %th.num LOD
+          %th Units
+          %th Technique
+          %th.mid Symbol
+          %th.num Price (ea.)
+          %th.num Total
+      - groups.each do |group|
+        %tbody
+          = render "group_rows", group: group, depth: 0, nested: false
+- if @pricing && @price_content.display_total == 1 && @pricing.total > 0
+  %p.quote-total
+    %strong= "Total: #{archive_amount(@pricing.total, @quote)}"
+- if @pricing
+  - if @price_content.minimum_invoice && @price_content.minimum_invoice > 0
+    %p= "A minimum charge of #{archive_amount(@price_content.minimum_invoice, @quote)} per invoice will be charged for laboratory testing."
+  - if @price_content.minimum_sample && @price_content.minimum_sample > 0
+    %p= "A minimum charge of #{archive_amount(@price_content.minimum_sample, @quote)} per sample will be charged where testing is performed."
+  - if @turnarounds.any?
+    %h2 Turnaround
+    %ul
+      - @turnarounds.each do |turnaround|
+        - days = turnaround.turnaround_days
+        - label = days && days > 0 ? "#{days.to_d.to_s('F')} working days" : "same working day"
+        %li
+          - if turnaround.surcharge && turnaround.surcharge > 0
+            = "#{label}: #{turnaround.surcharge.to_d.to_s('F')}% surcharge"
+            - if @price_content.display_total == 1 && @pricing.total > 0
+              = "(#{archive_amount(@pricing.total * turnaround.surcharge / 100, @quote)})"
+          - else
+            = "#{label}: standard rate"
+.quote-text= sanitize(@quote_content.bottom_text, tags: %w[p br b strong i em u ul ol li], attributes: [])
+- if @symbols.any?
+  %table.quote-symbols
+    %caption Symbols used in this quote
+    %thead
+      %tr
+        %th Value
+        %th Description
+    %tbody
+      - @symbols.each do |code, description|
+        %tr
+          %td.mid= code
+          %td= description.presence || "-"
+- if @locations.any?
+  %h2 Analysis location
+  %table.quote-symbols.quote-locations
+    %thead
+      %tr
+        %th Arrangement
+        %th Laboratory
+        %th Address
+        %th.num Analyses
+    %tbody
+      - @locations.each do |location|
+        %tr
+          %td= location.arrangement.presence || "-"
+          %td
+            = location.company
+            - if location.group_lab
+              %small (SGS group)
+          %td= [ location.address, location.postcode ].compact_blank.join(", ").presence || "-"
+          %td.num
+            %details
+              %summary= location.analyses.size
+              %ul
+                - location.analyses.each do |analysis|
+                  %li= analysis
+%details.quote-about
+  %summary Archive group identifiers
+  %table.quote-symbols
+    %thead
+      %tr
+        %th Group
+        %th ID
+        %th Subgroup of
+    %tbody
+      - @groups.each do |group|
+        %tr
+          %td= [ group.matrix_name, group.group_name ].compact.join(" — ")
+          %td= group.id
+          %td= @groups_by_id[group.parent_group_id]&.group_name || group.parent_group_id || "-"
+- if @correspondence.any?
+  %h2 Correspondence
+  %table.quote-symbols.quote-notes
+    %thead
+      %tr
+        %th Date
+        %th Contact
+        %th Note
+        %th State
+    %tbody
+      - @correspondence.each do |note|
+        - style = note_colour_style(note.state_colour)
+        %tr
+          %td.nowrap= note.noted_at&.strftime("%d-%b-%Y %H:%M")
+          %td= note.noted_by.presence || "-"
+          %td{ style: style }= simple_format(note.note)
+          %td{ style: style }= note.state_name.presence || "-"
+%h2 Related imported jobs
+- if @linked_jobs.empty?
+  %p No jobs linked to this quote have been imported.
+- else
+  %ul
+    - @linked_jobs.each do |job|
+      %li= link_to "Job #{job.reference}", job_path(job)

@@ -1,0 +1,159 @@
+- content_for :body_class, "result-trends-page"
+%p= link_to "Back to customer", customer_path(@customer)
+= javascript_tag nonce: true do
+  document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll(".trends-cell").forEach((cell) => {
+  if (cell.scrollHeight > cell.clientHeight + 1 || cell.scrollWidth > cell.clientWidth + 1) {
+  cell.tabIndex = 0;
+  cell.title = "Scroll to see the full value";
+  }
+  });
+  document.querySelectorAll(".trends-table").forEach((table) => {
+  const region = table.closest(".trends-scroll");
+  const rows = [...table.querySelectorAll(".trends-sticky-row")];
+  const warning = region.nextElementSibling;
+  const updateHeaders = () => {
+  let top = 0;
+  rows.forEach((row) => {
+  row.style.setProperty("--trends-top", `${top}px`);
+  top += row.getBoundingClientRect().height;
+  });
+  const fits = top + 64 <= region.clientHeight;
+  table.classList.toggle("trends-stick-rows", fits);
+  warning.hidden = fits || region.scrollHeight <= region.clientHeight;
+  };
+  if (typeof ResizeObserver !== "undefined") {
+  const observer = new ResizeObserver(updateHeaders);
+  rows.forEach((row) => observer.observe(row));
+  observer.observe(region);
+  }
+  window.addEventListener("resize", updateHeaders);
+  updateHeaders();
+  });
+  });
+%h1= "#{@customer.name}: result trends"
+%p.notice
+  This pilot searches only explicitly imported jobs. Other customer history is not included.
+  Results are reconstructed from source data, not the issued reports.
+%p.notice
+  Reporting templates, suite selection, single-result rows and Excel exports
+  are not yet available. Sample attributes are taken from the laboratory sample, not the registration.
+- unless @imported
+  %p.notice Result-trends source data has not been imported.
+= form_with url: result_trends_customer_path(@customer), method: :get, class: "results-search" do |form|
+  = hidden_field_tag :search, "1"
+  %fieldset
+    %legend Enter search parameters
+    %p Enter part of a reference or name. Separate multiple terms with semicolons.
+    .search-grid
+      %div
+        = form.label :job_reference, "Job/site reference"
+        = form.search_field :job_reference, value: @search.job_reference
+      %div
+        = form.label :sample_reference, "Customer sample reference"
+        = form.search_field :sample_reference, value: @search.sample_reference
+      %div
+        = form.label :determinand
+        = form.search_field :determinand, value: @search.determinand
+      %div
+        = form.label :matrix
+        = form.search_field :matrix, value: @search.matrix
+      %div
+        = form.label :report_style, "Report style"
+        = form.select :report_style, options_for_select([["Cross tabular — horizontal", "horizontal"], ["Cross tabular — vertical", "vertical"]], @search.report_style)
+    %p
+      = form.check_box :show_non_detects, checked: @search.show_non_detects
+      = form.label :show_non_detects, "Show non-detects"
+  %details
+    %summary Extra search options
+    .search-grid
+      %div
+        = form.label :from_date, "Logged in from"
+        = form.date_field :from_date, value: @search.from_date
+      %div
+        = form.label :to_date, "Logged in to"
+        = form.date_field :to_date, value: @search.to_date
+      %div
+        = form.label :exclude_samples, "Exclude sample references"
+        = form.text_field :exclude_samples, value: @search.exclude_samples
+    %p Separate excluded references with semicolons. Dates are inclusive; enter both or neither.
+    %p
+      = form.check_box :extra_details, checked: @search.extra_details
+      = form.label :extra_details, "Show test sample, technique, accreditation and default LOD"
+    %p
+      = form.check_box :sort_by_date, checked: @search.sort_by_date
+      = form.label :sort_by_date, "Sort samples by logged-in date"
+    %p
+      = form.check_box :statistics, checked: @search.statistics
+      = form.label :statistics, "Show minimum, mean and maximum"
+  - if @search.trigger_options.any?
+    %details
+      %summary Compare additional customer trigger sets
+      %p Selected sets are combined with each sample's assigned specification.
+      - @search.trigger_options.each do |set|
+        %p
+          = check_box_tag "trigger_set_ids[]", set["id"].to_i, @search.trigger_set_ids.include?(set["id"].to_i.to_s), id: "trigger_set_#{set['id'].to_i}"
+          = label_tag "trigger_set_#{set['id'].to_i}", set["name"].presence || "Unnamed trigger set"
+  - if @attribute_options.any?
+    %details
+      %summary Search using laboratory sample attributes
+      .search-grid
+        - @attribute_options.each do |field|
+          - id = field["id"].to_i
+          %div
+            = label_tag "attribute_filters_#{id}", field["name"]
+            = text_field_tag "attribute_filters[#{id}]", @search.attribute_filters[id.to_s], id: "attribute_filters_#{id}"
+  = form.submit "Search"
+  = button_tag "Export CSV", name: "export", value: "csv"
+- if @searched && @search.errors.any?
+  %div.notice{role: "alert"}
+    %h2 Check the search
+    %ul
+      - @search.errors.full_messages.each do |message|
+        %li= message
+- elsif @searched && @imported
+  %p= "#{@search.result_count} visible result(s) from #{@search.matching_result_count} matching result(s) in the imported jobs."
+  - unless @search.show_non_detects
+    %p Samples and determinands with only non-detects are hidden. Other determinands still show non-detects for the samples tested, so a dash means no result; statistics use detected results.
+  %p Counts in the crosstab are result records; multiple results for one sample are counted separately, as in the legacy screen.
+  %p
+    Colour combines matching sample specifications and selected trigger sets: red takes priority over amber, then green.
+    Grey means unclassified, not a pass. Hover over a result for its thresholds.
+    Non-detects and missing numeric results are not classified.
+    CSV exports values only, without colours or statuses.
+  - unless @search.trigger_data_imported?
+    %p.notice Customer trigger-set data has not been fully imported; colours may be incomplete.
+  - if @search.missing_threshold_job_count.positive?
+    %p.notice= "Sample specifications have not been imported for #{@search.missing_threshold_job_count} matching job(s); colours may be incomplete."
+  %p Scroll within each table to keep sample references and column headings visible. Long values can be scrolled within their cells.
+  - if @search.tables.empty?
+    %p No results to display. Try changing the filters or showing non-detects.
+  - @search.tables.each do |table|
+    - if @search.report_style == "horizontal"
+      = render "table", table: table
+    - else
+      %h2= table.label
+      - grid = table.grid(@search, include_cells: true)
+      .table-scroll.trends-scroll{tabindex: "0", role: "region", "aria-label": "#{table.label} results"}
+        %table.schedule.trends-table.trends-table--vertical{style: "--trends-column-count: #{grid.first.size}"}
+          %colgroup
+            %col.trends-vertical-label
+            %col.trends-sample{span: grid.first.size - 1}
+          %tbody
+            - grid.each_with_index do |row, index|
+              %tr{class: ("trends-sticky-row" if index.zero?)}
+                - row.each_with_index do |value, column|
+                  - if index.zero? || column.zero?
+                    %th
+                      = trends_cell(value)
+                  - else
+                    - if value.is_a?(ResultsTrendsTable::Cell)
+                      %td{class: ("trends-status-#{value.status}" if value.status), title: value.description}
+                        .trends-cell{class: ("trends-empty" if value.text.blank?)}
+                          - if value.status
+                            %span.visually-hidden= "#{value.status}: #{value.description}"
+                          = value.text.presence || "-"
+                    - else
+                      %td
+                        = trends_cell(value)
+      %p.trends-scroll-warning{hidden: true} The window is too short to keep the table headers fixed while scrolling.

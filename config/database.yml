@@ -1,0 +1,17 @@
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS", 5) %>
+  schema_search_path: public,sal,sal_client
+
+development:
+  <<: *default
+  database: sgs_quote_pilot_development
+<% unless ENV["SGS_ARCHIVE_WRITER"] == "1" %>
+  variables:
+    role: sgs_quote_pilot_reader
+<% end %>
+
+test:
+  <<: *default
+  database: sgs_quote_pilot_test

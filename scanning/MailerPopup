@@ -1,0 +1,51 @@
+#! /usr/bin/perl
+print "Content-type: text/html\r\n\r\n";
+
+do 'perl.pl';
+$pic_name=&param("pic");
+
+print <<EOM
+<HTML>
+<HEAD>
+
+<SCRIPT LANGUAGE="JavaScript">
+<!--
+function noEntryName(){
+ mt=document.isn.name.value;
+ if ((mt.length<2)||(mt.substring(0,6)=="******")){
+  alert("I'm sorry. Any entry containing '******' must be completed"
+  + " before I can submit this form for processing.");
+  document.isn.name.value="******";
+  document.isn.name.focus();
+  }
+ }
+//-->
+</SCRIPT>
+</HEAD>
+<BODY BGCOLOR="white">
+<!-- Although we've used the POST method here, the
+     perl will function properly with the GET method
+     as well. We've included some minor JavaScript
+     preprocessing of the data input from your visitor.
+     If you don't wish this to occur, simply delete
+     the onChange commands below and the JavaScript
+     above. -->
+<FORM ACTION="/cgi-bin/remailer.cgi" NAME="isn" METHOD=POST>
+<CENTER><TABLE><TR><TD>Name:</TD><TD><CENTER>
+<INPUT TYPE="hidden" NAME="PICTURE_NAME" VALUE="$pic_name">
+<INPUT TYPE="text" NAME="name" onChange="noEntryName()" onSubmit="noEntryName()">
+</CENTER></TD></TR><TR><TD>Problem:</TD><TD>
+<CENTER><TEXTAREA NAME="text" ROWS=3 COLS=50>
+
+</TEXTAREA>
+</CENTER></TD></TR><TR><TD>&nbsp;</TD><TD><CENTER>
+<INPUT TYPE="submit" VALUE=" Submit Form ">
+</CENTER></TD></TR></TABLE></CENTER>
+</FORM>
+<SCRIPT LANGUAGE="JavaScript">
+<!--
+document.isn.name.focus();
+//-->
+</SCRIPT>
+EOM
+;

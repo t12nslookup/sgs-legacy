@@ -1,0 +1,9 @@
+- references = @review.combined_references(sample)
+- if references.any?
+  Combined
+  - references.each_with_index do |reference, index|
+    %br
+    = reference
+    = " +" unless index == references.length - 1
+- else
+  = resolve_leachate ? @review.customer_reference(sample) : sample.customer_ref

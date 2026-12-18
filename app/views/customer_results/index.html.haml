@@ -1,0 +1,75 @@
+%p= link_to "Back to customer", customer_path(@customer)
+%h1= "#{@customer.name}: registered samples and results"
+%p.notice
+  Pilot coverage is limited to registrations linked to the explicitly imported jobs.
+  Unreceived registrations and other jobs are not included. Missing results do not prove they did not exist.
+- unless @imported
+  %p.notice Laboratory results and registration data have not been imported into this pilot.
+- if @search.retest_id.present?
+  %p
+    = "Showing imported samples in retest group #{@search.retest_id}."
+    = link_to "Clear retest group", results_customer_path(@customer)
+= form_with url: results_customer_path(@customer), method: :get, class: "results-search" do |form|
+  = hidden_field_tag :retest_id, @search.retest_id if @search.retest_id.present?
+  %fieldset
+    %legend Date and branch
+    %div.search-grid
+      %div
+        = form.label :branch, "Customer branch"
+        = form.select :branch, options_for_select([["All imported branches", ""]] + @branches, @search.branch)
+      %div
+        = form.label :date_type, "Date to search"
+        = form.select :date_type, options_for_select([["Registered", "registered"], ["Testing", "tested"], ["Invoice basis", "invoice"]], @search.date_type)
+      %div
+        = form.label :from_date, "From"
+        = form.date_field :from_date, value: @search.from_date
+      %div
+        = form.label :to_date, "To"
+        = form.date_field :to_date, value: @search.to_date
+    %p Leave both dates blank for all imported dates. Invoice basis is the later of testing and receipt dates.
+  %details
+    %summary Optional search filters
+    %div.search-grid
+      %div
+        = form.label :job_number, "Job number"
+        = form.text_field :job_number, value: @search.job_number, inputmode: "numeric"
+      %div
+        = form.label :test_name, "Test name"
+        = form.search_field :test_name, value: @search.test_name
+      %div
+        = form.label :product_name, "Product name"
+        = form.search_field :product_name, value: @search.product_name
+      %div
+        = form.label :testing_template, "Testing template"
+        = form.search_field :testing_template, value: @search.testing_template
+      %div
+        = form.label :result_type, "Samples and results to show"
+        = form.select :result_type, options_for_select([["All", "all"], ["Exceedances", "exceeded"], ["Exceedances or warnings", "warnings"]], @search.result_type)
+    %p A job number overrides the date range.
+    - if @attribute_options.any?
+      %h3 Sample attributes
+      %p Fill in any attributes to filter. All entered attribute filters must match.
+      %div.search-grid
+        - @attribute_options.each do |field|
+          - id = field["id"].to_i
+          %div
+            = label_tag "attribute_filters_#{id}", field["name"]
+            = text_field_tag "attribute_filters[#{id}]", @search.attribute_filters[id.to_s], id: "attribute_filters_#{id}"
+  = form.submit "Search"
+- if @search.errors.any?
+  %div.notice{role: "alert"}
+    %h2 Check the search
+    %ul
+      - @search.errors.full_messages.each do |message|
+        %li= message
+- elsif @search.records.empty?
+  %p No imported registrations match these filters.
+- else
+  %p= "Showing page #{@search.page}; up to #{OnlineResultsSearch::PAGE_SIZE} registrations per page."
+  - @search.records.each do |sample|
+    = render "sample", sample: sample
+  %nav.pagination{aria: { label: "Results pages" }}
+    - if @search.page.to_i > 1
+      = link_to "Previous", url_for(request.query_parameters.merge(page: @search.page.to_i - 1))
+    - if @search.more
+      = link_to "Next", url_for(request.query_parameters.merge(page: @search.page.to_i + 1))

@@ -1,0 +1,18 @@
+<!doctype html public "-//w3c//dtd html 4.0 transitional//en">
+<html>
+<script language="JavaScript">;
+<!-- 
+    var this_host=location.host;
+    var exp = new Date();                                   // make new date object
+    exp.setTime(exp.getTime() + (1000 * 60 * 60 * 24 * 31)); // set it 31 days ahead
+
+    // Use this function to save a cookie.
+    function setCookie(name, value) {
+    document.cookie = name + "=" + escape(value) + "; path=/" +
+    ((exp == null) ? "" : "; exp=" + exp.toGMTString());
+    }
+//-->
+</script>
+<body onLoad="setCookie('Company', 'SAL'); document.location.replace('http://'+this_host+'/scanning.html');">
+</body>
+</html>
